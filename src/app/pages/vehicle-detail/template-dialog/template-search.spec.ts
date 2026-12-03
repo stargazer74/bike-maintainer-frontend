@@ -10,11 +10,12 @@ function hit(
   type: VehicleType,
   yearFrom: number,
   yearTo?: number,
+  make = 'Simson',
 ): VehicleTemplateSummaryResponse {
   return {
     id,
     type,
-    make: 'Simson',
+    make,
     model: id,
     yearFrom,
     yearTo,
@@ -32,6 +33,7 @@ describe('rankTemplateHits', () => {
   it('puts hits with the vehicle type and model year first and keeps the API order within each group', () => {
     const ranked = rankTemplateHits([s51, kr51, kr512, open], {
       type: VehicleType.Scooter,
+      make: 'Simson',
       modelYear: 1982,
     });
     expect(ranked.map((r) => [r.hit.id, r.fits])).toEqual([
@@ -43,12 +45,20 @@ describe('rankTemplateHits', () => {
   });
 
   it('treats an open year range as reaching up to today', () => {
-    const ranked = rankTemplateHits([open], { type: VehicleType.Scooter, modelYear: 2024 });
+    const ranked = rankTemplateHits([open], {
+      type: VehicleType.Scooter,
+      make: 'Simson',
+      modelYear: 2024,
+    });
     expect(ranked[0].fits).toBe(true);
   });
 
   it('only compares the type when the vehicle has no model year', () => {
-    const ranked = rankTemplateHits([s51, kr51], { type: VehicleType.Scooter, modelYear: null });
+    const ranked = rankTemplateHits([s51, kr51], {
+      type: VehicleType.Scooter,
+      make: 'Simson',
+      modelYear: null,
+    });
     expect(ranked.map((r) => [r.hit.id, r.fits])).toEqual([
       ['kr51', true],
       ['s51', false],
@@ -57,7 +67,39 @@ describe('rankTemplateHits', () => {
 
   it('marks nothing when the type differs', () => {
     expect(
-      rankTemplateHits([kr51], { type: VehicleType.Motorcycle, modelYear: 1970 })[0].fits,
+      rankTemplateHits([kr51], {
+        type: VehicleType.Motorcycle,
+        make: 'Simson',
+        modelYear: 1970,
+      })[0].fits,
     ).toBe(false);
+  });
+
+  it('never marks a template of another make, even with the same type and model year', () => {
+    const r80 = hit('r80gs', VehicleType.Motorcycle, 1980, 1987, 'BMW');
+    const ranked = rankTemplateHits([r80], {
+      type: VehicleType.Motorcycle,
+      make: 'Simson',
+      modelYear: 1986,
+    });
+    expect(ranked[0].fits).toBe(false);
+  });
+
+  it('compares the make like the backend, ignoring case, spaces, hyphens and dots', () => {
+    const v7 = hit('v7', VehicleType.Motorcycle, 2008, undefined, 'Moto Guzzi');
+    const ranked = rankTemplateHits([v7], {
+      type: VehicleType.Motorcycle,
+      make: 'moto-guzzi.',
+      modelYear: 2010,
+    });
+    expect(ranked[0].fits).toBe(true);
+  });
+
+  it('marks nothing when the vehicle has no make', () => {
+    for (const make of [undefined, null, '', '  ']) {
+      expect(
+        rankTemplateHits([s51], { type: VehicleType.Motorcycle, make, modelYear: 1985 })[0].fits,
+      ).toBe(false);
+    }
   });
 });
