@@ -1,6 +1,6 @@
 {
   "name": "bike-maintainer-frontend",
-  "version": "0.21.9-SNAPSHOT",
+  "version": "0.21.10-SNAPSHOT",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
