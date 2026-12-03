@@ -136,18 +136,65 @@ describe('TemplateDialog', () => {
     await answerTemplate();
   }
 
-  it('searches with make, model, type and year of the vehicle', async () => {
+  it('searches only with make and model from the form, not with type and year of the vehicle', async () => {
     create();
     const req = httpMock.expectOne((r) => r.url === SEARCH_URL);
     expect(req.request.params.get('make')).toBe('Honda');
     expect(req.request.params.get('model')).toBe('CB%20650%20R');
-    expect(req.request.params.get('type')).toBe('MOTORCYCLE');
-    expect(req.request.params.get('year')).toBe('2019');
+    expect(req.request.params.has('type')).toBe(false);
+    expect(req.request.params.has('year')).toBe(false);
     req.flush([]);
     await settle();
     const inputs = page().querySelectorAll<HTMLInputElement>('.template-dialog__search input');
     expect(inputs[0].value).toBe('Honda');
     expect(inputs[1].value).toBe('CB 650 R');
+  });
+
+  it('does not send an empty model', async () => {
+    create({ ...VEHICLE, make: 'Simson', model: undefined });
+    const req = httpMock.expectOne((r) => r.url === SEARCH_URL);
+    expect(req.request.params.get('make')).toBe('Simson');
+    expect(req.request.params.has('model')).toBe(false);
+    req.flush([]);
+    await settle();
+  });
+
+  it('lists fitting templates first, marked, and shows the type of every hit', async () => {
+    create({
+      ...VEHICLE,
+      type: VehicleType.Scooter,
+      make: 'Simson',
+      model: undefined,
+      modelYear: 1975,
+    });
+    const other: VehicleTemplateSummaryResponse = {
+      ...SUMMARY,
+      id: 'simson-s51-1980',
+      make: 'Simson',
+      model: 'S51',
+      yearFrom: 1980,
+      yearTo: 1990,
+    };
+    const fitting: VehicleTemplateSummaryResponse = {
+      ...SUMMARY,
+      id: 'simson-kr51-1-1968',
+      type: VehicleType.Scooter,
+      make: 'Simson',
+      model: 'KR 51/1 Schwalbe',
+      yearFrom: 1968,
+      yearTo: 1980,
+    };
+    await answerSearch([other, fitting]);
+    const results = page().querySelectorAll('.template-dialog__result');
+    expect(results.length).toBe(2);
+    expect(results[0].textContent).toContain('KR 51/1 Schwalbe');
+    expect(results[0].textContent).toContain('Roller');
+    expect(results[0].querySelector('.template-dialog__fits')?.textContent).toContain(
+      'passt zu deinem Fahrzeug',
+    );
+    expect(results[1].textContent).toContain('S51');
+    expect(results[1].textContent).toContain('Motorrad');
+    expect(results[1].querySelector('.template-dialog__fits')).toBeNull();
   });
 
   it('does not search without a make and shows the empty search form', async () => {

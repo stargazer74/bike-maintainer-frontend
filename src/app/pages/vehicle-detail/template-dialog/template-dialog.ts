@@ -28,6 +28,7 @@ import {
   TemplateTaskRow,
   toApplyRequest,
 } from './template-apply';
+import { rankTemplateHits } from './template-search';
 
 export interface TemplateDialogData {
   readonly vehicle: VehicleResponse;
@@ -68,6 +69,11 @@ export class TemplateDialog {
   protected readonly searching = signal(false);
   /** `null` until a search has been answered. */
   protected readonly results = signal<VehicleTemplateSummaryResponse[] | null>(null);
+  /** The hits with the ones fitting the vehicle's type and model year first; `null` like {@link results}. */
+  protected readonly rankedResults = computed(() => {
+    const hits = this.results();
+    return hits ? rankTemplateHits(hits, this.vehicle) : null;
+  });
   protected readonly loading = signal(false);
   protected readonly template = signal<VehicleTemplateResponse | null>(null);
   protected readonly rows = signal<TemplateTaskRow[]>([]);
@@ -110,13 +116,10 @@ export class TemplateDialog {
     const model = this.model().trim();
     this.searching.set(true);
     this.errorKey.set(null);
+    // Only what is in the search form: type and model year of the vehicle are not filters here, so a make shows
+    // all its templates (the catalog's year ranges can be wrong); fitting hits are sorted to the top instead.
     this.templates
-      .searchVehicleTemplates(
-        this.make().trim(),
-        this.vehicle.type,
-        model || undefined,
-        this.vehicle.modelYear,
-      )
+      .searchVehicleTemplates(this.make().trim(), undefined, model || undefined, undefined)
       .subscribe({
         next: (hits) => {
           this.searching.set(false);

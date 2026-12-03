@@ -97,6 +97,14 @@ Given(
 );
 
 Given(
+  'a {word} template for {string} {string} from {int} to {int} exists',
+  ({ backend }, kind: string, make: string, model: string, from: number, to: number) => {
+    const type = kind === 'scooter' ? VehicleType.Scooter : VehicleType.Motorcycle;
+    backend.addTemplate(make, model, [['Getriebeöl', 8000]], type, { from, to });
+  },
+);
+
+Given(
   'the vehicle {string} has the task {string} from the template',
   ({ backend }, vehicle: string, task: string) => {
     const created = backend.addTask(backend.vehicleByName(vehicle).id, { name: task });

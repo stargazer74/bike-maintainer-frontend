@@ -1,4 +1,4 @@
-import { VehicleType } from '../../../api-client';
+import { VehicleTemplateSummaryResponse, VehicleType } from '../../../api-client';
 
 export interface TemplateSearchParams {
   make: string;
@@ -28,4 +28,36 @@ export function templateSearchParams(vehicle: {
     model,
     modelYear: typeof vehicle.modelYear === 'number' ? vehicle.modelYear : undefined,
   };
+}
+
+export interface RankedTemplateHit {
+  readonly hit: VehicleTemplateSummaryResponse;
+  /** The template has the vehicle's type and its year range contains the model year (or the vehicle has none). */
+  readonly fits: boolean;
+}
+
+/**
+ * Orders the hits of a manual search for one vehicle: templates that fit its type and model year first, the rest
+ * after them; within each group the API order (make, model, year) is kept.
+ */
+export function rankTemplateHits(
+  hits: readonly VehicleTemplateSummaryResponse[],
+  vehicle: { type: VehicleType; modelYear?: number | null },
+): RankedTemplateHit[] {
+  const ranked = hits.map((hit) => ({ hit, fits: fitsVehicle(hit, vehicle) }));
+  return [...ranked.filter((r) => r.fits), ...ranked.filter((r) => !r.fits)];
+}
+
+function fitsVehicle(
+  hit: VehicleTemplateSummaryResponse,
+  vehicle: { type: VehicleType; modelYear?: number | null },
+): boolean {
+  if (hit.type !== vehicle.type) {
+    return false;
+  }
+  const year = vehicle.modelYear;
+  if (typeof year !== 'number') {
+    return true;
+  }
+  return year >= hit.yearFrom && (hit.yearTo == null || year <= hit.yearTo);
 }
