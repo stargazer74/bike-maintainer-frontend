@@ -32,27 +32,43 @@ export function templateSearchParams(vehicle: {
 
 export interface RankedTemplateHit {
   readonly hit: VehicleTemplateSummaryResponse;
-  /** The template has the vehicle's type and its year range contains the model year (or the vehicle has none). */
+  /**
+   * The template has the vehicle's make and type, and its year range contains the model year (or the vehicle has
+   * none).
+   */
   readonly fits: boolean;
 }
 
+/** The vehicle data a hit is compared with. */
+export interface TemplateFitVehicle {
+  readonly type: VehicleType;
+  readonly make?: string | null;
+  readonly modelYear?: number | null;
+}
+
 /**
- * Orders the hits of a manual search for one vehicle: templates that fit its type and model year first, the rest
- * after them; within each group the API order (make, model, year) is kept.
+ * Orders the hits of a manual search for one vehicle: templates that fit its make, type and model year first, the
+ * rest after them; within each group the API order (make, model, year) is kept.
  */
 export function rankTemplateHits(
   hits: readonly VehicleTemplateSummaryResponse[],
-  vehicle: { type: VehicleType; modelYear?: number | null },
+  vehicle: TemplateFitVehicle,
 ): RankedTemplateHit[] {
   const ranked = hits.map((hit) => ({ hit, fits: fitsVehicle(hit, vehicle) }));
   return [...ranked.filter((r) => r.fits), ...ranked.filter((r) => !r.fits)];
 }
 
-function fitsVehicle(
-  hit: VehicleTemplateSummaryResponse,
-  vehicle: { type: VehicleType; modelYear?: number | null },
-): boolean {
-  if (hit.type !== vehicle.type) {
+/**
+ * Spelling-tolerant form of a make, as the backend compares it: lower case without whitespace, hyphens, underscores
+ * and dots, so "Moto-Guzzi" equals "moto guzzi".
+ */
+export function normalizeTemplateName(value: string | null | undefined): string {
+  return (value ?? '').toLowerCase().replace(/[\s\-_.]/g, '');
+}
+
+function fitsVehicle(hit: VehicleTemplateSummaryResponse, vehicle: TemplateFitVehicle): boolean {
+  const make = normalizeTemplateName(vehicle.make);
+  if (make === '' || normalizeTemplateName(hit.make) !== make || hit.type !== vehicle.type) {
     return false;
   }
   const year = vehicle.modelYear;

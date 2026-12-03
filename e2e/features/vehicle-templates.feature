@@ -64,6 +64,7 @@ Feature: Maintenance plan from a vehicle template
     And a scooter template for "Simson" "KR 51/1 Schwalbe" from 1968 to 1980 exists
     And a motorcycle template for "Simson" "S51" from 2015 to 2025 exists
     And a motorcycle "Tenere" with 19600 km exists
+    And the vehicle "Tenere" is made by "Simson"
     And I open the app
     And I open the vehicle "Tenere"
     When I open the tab "Wartungsaufgaben"
@@ -75,6 +76,21 @@ Feature: Maintenance plan from a vehicle template
     And I see the text "Roller"
     And I see the text "Simson S51"
     And I see the text "passt zu deinem Fahrzeug"
+
+  Scenario: A template of another make is listed but never marked as fitting
+    Given I am logged in as "rider@example.org"
+    And a motorcycle template for "BMW" "R 80 G/S" from 2015 to 2025 exists
+    And a motorcycle "Tenere" with 19600 km exists
+    And the vehicle "Tenere" is made by "Simson"
+    And I open the app
+    And I open the vehicle "Tenere"
+    When I open the tab "Wartungsaufgaben"
+    And I click "Vorlage übernehmen"
+    And I fill in "Hersteller" with "BMW"
+    And I fill in "Modell" with ""
+    And I click "Suchen"
+    Then I see the text "BMW R 80 G/S"
+    And I do not see the text "passt zu deinem Fahrzeug"
 
   Scenario: Without access the plan cannot be extended from a template
     Given I am logged in as "rider@example.org" with expired access

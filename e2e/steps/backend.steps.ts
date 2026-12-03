@@ -45,6 +45,14 @@ Given('the household has the profiles:', ({ backend }, table: DataTable) => {
   }
 });
 
+Given('the vehicle {string} is made by {string}', ({ backend }, name: string, make: string) => {
+  const vehicle = backend.vehicles.find((v) => v.name === name);
+  if (!vehicle) {
+    throw new Error(`Unknown vehicle "${name}"`);
+  }
+  vehicle.make = make;
+});
+
 Given(
   'a motorcycle {string} with {int} km exists',
   ({ backend }, name: string, mileage: number) => {
