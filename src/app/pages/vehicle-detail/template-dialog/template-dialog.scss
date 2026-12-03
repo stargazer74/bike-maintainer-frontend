@@ -57,6 +57,21 @@
   }
 }
 
+.template-dialog__result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.template-dialog__fits {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bm-surface-alt);
+  color: var(--bm-orange);
+  font-size: 0.75rem;
+}
+
 .template-dialog__results li + li {
   margin-top: 8px;
 }

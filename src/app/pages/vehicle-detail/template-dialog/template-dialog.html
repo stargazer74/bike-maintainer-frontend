@@ -41,17 +41,26 @@
       <mat-spinner diameter="24" />
     }
 
-    @if (results(); as hits) {
+    @if (rankedResults(); as hits) {
       @if (hits.length === 0) {
         <p class="template-dialog__none">{{ 'templateDialog.none' | transloco }}</p>
       } @else {
         <h3 class="template-dialog__subtitle">{{ 'templateDialog.pick' | transloco }}</h3>
         <ul class="template-dialog__results">
-          @for (hit of hits; track hit.id) {
+          @for (ranked of hits; track ranked.hit.id) {
+            @let hit = ranked.hit;
             <li>
               <button type="button" class="template-dialog__result" (click)="pick(hit)">
-                <span class="template-dialog__result-name">{{ hit.make }} {{ hit.model }}</span>
+                <span class="template-dialog__result-head">
+                  <span class="template-dialog__result-name">{{ hit.make }} {{ hit.model }}</span>
+                  @if (ranked.fits) {
+                    <span class="template-dialog__fits">{{
+                      'templateDialog.fits' | transloco
+                    }}</span>
+                  }
+                </span>
                 <span class="template-dialog__result-meta">
+                  {{ 'vehicleType.' + hit.type | transloco }} ·
                   @if (hit.yearTo) {
                     {{ 'templateDialog.years' | transloco: { from: hit.yearFrom, to: hit.yearTo } }}
                   } @else {

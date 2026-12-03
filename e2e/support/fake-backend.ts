@@ -115,13 +115,20 @@ export class FakeBackend {
   }
 
   /** A maintenance plan template; its tasks are `[name, intervalKm]` pairs, keyed by their position. */
-  addTemplate(make: string, model: string, tasks: [string, number][]): VehicleTemplateResponse {
+  addTemplate(
+    make: string,
+    model: string,
+    tasks: [string, number][],
+    type: VehicleType = VehicleType.Motorcycle,
+    years: { from: number; to?: number } = { from: 2000 },
+  ): VehicleTemplateResponse {
     const template: VehicleTemplateResponse = {
       id: `${make}-${model}`.toLowerCase().replace(/\W+/g, '-'),
-      type: VehicleType.Motorcycle,
+      type,
       make,
       model,
-      yearFrom: 2000,
+      yearFrom: years.from,
+      yearTo: years.to,
       taskCount: tasks.length,
       sourceQuality: 'MANUFACTURER' as VehicleTemplateResponse['sourceQuality'],
       sources: [],
@@ -364,8 +371,14 @@ export class FakeBackend {
     if (p === '/vehicle-templates') {
       const make = (query.get('make') ?? '').toLowerCase();
       const model = (query.get('model') ?? '').toLowerCase();
+      const type = query.get('type');
+      const year = query.has('year') ? Number(query.get('year')) : undefined;
       const hits: VehicleTemplateSummaryResponse[] = this.templates.filter(
-        (t) => t.make.toLowerCase().includes(make) && t.model.toLowerCase().includes(model),
+        (t) =>
+          t.make.toLowerCase().includes(make) &&
+          t.model.toLowerCase().includes(model) &&
+          (type === null || t.type === type) &&
+          (year === undefined || (year >= t.yearFrom && (t.yearTo == null || year <= t.yearTo))),
       );
       return json(200, hits);
     }

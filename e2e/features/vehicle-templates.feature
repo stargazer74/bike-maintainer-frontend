@@ -59,6 +59,23 @@ Feature: Maintenance plan from a vehicle template
     Then the dialog shows "schon vorhanden"
     And the button "Übernehmen" is disabled
 
+  Scenario: The search shows every template of a make, those fitting the vehicle first
+    Given I am logged in as "rider@example.org"
+    And a scooter template for "Simson" "KR 51/1 Schwalbe" from 1968 to 1980 exists
+    And a motorcycle template for "Simson" "S51" from 2015 to 2025 exists
+    And a motorcycle "Tenere" with 19600 km exists
+    And I open the app
+    And I open the vehicle "Tenere"
+    When I open the tab "Wartungsaufgaben"
+    And I click "Vorlage übernehmen"
+    And I fill in "Hersteller" with "Simson"
+    And I fill in "Modell" with ""
+    And I click "Suchen"
+    Then I see the text "Simson KR 51/1 Schwalbe"
+    And I see the text "Roller"
+    And I see the text "Simson S51"
+    And I see the text "passt zu deinem Fahrzeug"
+
   Scenario: Without access the plan cannot be extended from a template
     Given I am logged in as "rider@example.org" with expired access
     And a motorcycle "Tenere" with 19600 km exists
