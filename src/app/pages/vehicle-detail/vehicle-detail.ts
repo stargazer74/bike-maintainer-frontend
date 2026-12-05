@@ -173,6 +173,8 @@ export class VehicleDetail {
           .pipe(map((templates) => templates.map(({ template }) => template))),
         specification: this.measurementsService.getVehicleSpecifications(params.id),
         latest: this.measurementsService.getLatestMeasurements(params.id),
+        // Archived ones too: an edited log may have values for them.
+        customSpecifications: this.measurementsService.listCustomSpecifications(params.id, true),
       }),
   });
 
@@ -227,24 +229,28 @@ export class VehicleDetail {
     toggle(this.expandedMeasurementIds, logId);
   }
 
-  protected openSpecificationDialog(vehicleId: number): void {
+  protected openSpecificationDialog(vehicleId: number, tasks: MaintenanceTaskResponse[]): void {
     const templates = this.measurementContext.value()?.templates;
     if (!templates) {
       return;
     }
-    this.dialog
-      .open<SpecificationDialog, SpecificationDialogData, VehicleSpecifications>(
-        SpecificationDialog,
-        { autoFocus: 'first-tabbable', data: { vehicleId, templates } },
-      )
-      .afterClosed()
-      .subscribe((saved) => {
-        if (saved) {
-          // The history shows measured values checked against the new target values.
-          this.measurementContext.reload();
-          this.data.reload();
-        }
-      });
+    const dialogRef = this.dialog.open<
+      SpecificationDialog,
+      SpecificationDialogData,
+      VehicleSpecifications
+    >(SpecificationDialog, {
+      autoFocus: 'first-tabbable',
+      data: { vehicleId, templates, tasks },
+    });
+    // Own target values are saved at once, so they count even if the dialog is cancelled.
+    const customChanged = dialogRef.componentInstance.customChanged;
+    dialogRef.afterClosed().subscribe((saved) => {
+      if (saved || customChanged()) {
+        // The history shows measured values checked against the new target values.
+        this.measurementContext.reload();
+        this.data.reload();
+      }
+    });
   }
 
   protected readonly selectedTabIndex = signal(0);

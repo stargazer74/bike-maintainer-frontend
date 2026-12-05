@@ -387,6 +387,10 @@
       "tires": {
         "name": "Tyres",
         "description": "Pressure, tread depth, DOT and condition front and rear."
+      },
+      "custom": {
+        "name": "Own target values",
+        "description": "All own target values with target, unit and a box for the measured value."
       }
     },
     "cylinders": "Cylinders",
@@ -550,7 +554,8 @@
       "valveClearance": "Valve clearance",
       "brakes": "Brakes",
       "chain": "Chain",
-      "tires": "Tyres"
+      "tires": "Tyres",
+      "custom": "Own target values"
     },
     "lastMeasurement": "Last measurement: {{date}}, {{mileage}} km",
     "target": "Target {{value}}",
@@ -619,6 +624,13 @@
       "links": "Whole number from 2 to 200.",
       "dot": "Four digits: week and year, e.g. 2324.",
       "load": "Templates and target values could not be loaded; new measurements cannot be added right now."
+    },
+    "custom": {
+      "hint": "The target values of the ticked tasks are suggested; only those with a value are saved.",
+      "archivedName": "{{name}} (archived)",
+      "remove": "Remove {{name}}",
+      "add": "Measure another own target value",
+      "choose": "Choose target value …"
     }
   },
   "specification": {
@@ -656,6 +668,51 @@
       "fix": "Please correct the marked values.",
       "load": "The target values could not be loaded, please try again later.",
       "save": "The target values could not be saved, please try again."
+    }
+  },
+  "customSpecification": {
+    "title": "Own target values",
+    "intro": "For anything else the workshop manual specifies, e.g. spark plug gap or idle speed. Changes in this section are saved at once.",
+    "empty": "No own target values yet.",
+    "add": "Add own target value",
+    "save": "Save target value",
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "forTask": "with “{{task}}”",
+    "targetRange": "Target {{min}}–{{max}} {{unit}}",
+    "targetMin": "min. {{value}} {{unit}}",
+    "targetMax": "max. {{value}} {{unit}}",
+    "noTarget": "no limit ({{unit}})",
+    "archived": "Archived ({{count}})",
+    "archivedHint": "Deleted target values with measurements stay archived, so the history is kept.",
+    "restore": "Restore {{name}}",
+    "restoreShort": "Restore",
+    "restoredByName": "“{{name}}” was archived and is active again with its earlier measurements.",
+    "archivedNotice": "“{{name}}” has measurements, so it was archived instead of deleted.",
+    "deleteTitle": "Delete target value?",
+    "deleteMessage": "“{{name}}” will be deleted. If it already has measurements, it is archived and stays visible in the history.",
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "e.g. spark plug gap",
+      "unit": "Unit",
+      "unitPlaceholder": "e.g. mm, rpm, °C",
+      "min": "Minimum",
+      "max": "Maximum",
+      "task": "Suggest with task",
+      "noTask": "No task",
+      "limitsHint": "Both limits are optional. Without a limit the measured value is only recorded, not checked."
+    },
+    "errors": {
+      "nameRequired": "Please enter a name.",
+      "nameLength": "At most 100 characters.",
+      "nameTaken": "This vehicle already has a target value of that name.",
+      "unitRequired": "Please enter a unit.",
+      "unitLength": "At most 20 characters.",
+      "limit": "A vehicle can have at most 50 own target values.",
+      "save": "The change could not be saved, please try again.",
+      "load": "The own target values could not be loaded, please try again later."
     }
   },
   "vehicleImport": {

@@ -1,9 +1,11 @@
 <div class="field">
-  <label class="field__label" [for]="fieldId()">{{ label() | transloco }} ({{ unit() }})</label>
+  <label class="field__label" [for]="fieldId()"
+    >{{ text() ?? (label() | transloco) }} ({{ unit() }})</label
+  >
   <input
     class="field__input"
     type="number"
-    min="0"
+    [attr.min]="signed() ? null : 0"
     [step]="step()"
     [id]="fieldId()"
     [class.field__input--invalid]="showError() && error()"

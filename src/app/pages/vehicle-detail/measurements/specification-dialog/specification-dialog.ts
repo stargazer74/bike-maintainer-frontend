@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { tap } from 'rxjs';
 import {
+  MaintenanceTaskResponse,
   MeasurementsService,
   ValveAdjustment,
   VehicleSpecifications,
@@ -22,11 +23,14 @@ import {
   toSpecification,
   wearLinksError,
 } from './specification-form';
+import { CustomSpecificationList } from '../custom-specifications/custom-specification-list';
 
 export interface SpecificationDialogData {
   readonly vehicleId: number;
   /** Templates that fit the vehicle type; only their target values are offered. */
   readonly templates: readonly WorksheetTemplate[];
+  /** Tasks of the vehicle, to link an own target value to. */
+  readonly tasks: readonly MaintenanceTaskResponse[];
 }
 
 /**
@@ -35,7 +39,14 @@ export interface SpecificationDialogData {
  */
 @Component({
   selector: 'app-specification-dialog',
-  imports: [FormsModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, TranslocoPipe],
+  imports: [
+    CustomSpecificationList,
+    FormsModule,
+    MatDialogModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    TranslocoPipe,
+  ],
   templateUrl: './specification-dialog.html',
   styleUrl: './specification-dialog.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,6 +55,14 @@ export class SpecificationDialog {
   private readonly data = inject<SpecificationDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<SpecificationDialog, VehicleSpecifications>);
   private readonly measurementsService = inject(MeasurementsService);
+
+  protected readonly vehicleId = this.data.vehicleId;
+  protected readonly tasks = this.data.tasks;
+  /**
+   * True once an own target value was changed. Those are saved at once, so the caller reloads even if the
+   * dialog is cancelled.
+   */
+  readonly customChanged = signal(false);
 
   protected readonly cylinderOptions = [1, 2, 3, 4, 5, 6, 7, 8];
   protected readonly valveOptions = [2, 3, 4];

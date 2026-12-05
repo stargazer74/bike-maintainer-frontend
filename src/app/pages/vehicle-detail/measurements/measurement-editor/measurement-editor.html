@@ -585,6 +585,69 @@
   </section>
 }
 
+@if (customRows().length) {
+  <section class="measure-set" [attr.aria-label]="'measurements.templates.custom' | transloco">
+    <div class="measure-set__header">
+      <span class="measure-set__title">{{ 'measurements.templates.custom' | transloco }}</span>
+    </div>
+    <p class="measure-set__note">{{ 'measurements.custom.hint' | transloco }}</p>
+    <div class="measure-set__row">
+      @for (row of customRows(); track row.specification.id) {
+        @let spec = row.specification;
+        <div class="measure-custom">
+          <app-measure-field
+            [fieldId]="'measure-custom-' + spec.id"
+            [text]="
+              spec.archived
+                ? ('measurements.custom.archivedName' | transloco: { name: spec.name })
+                : spec.name
+            "
+            [unit]="spec.unit"
+            [signed]="true"
+            [value]="row.value"
+            (valueChange)="changeCustom(spec.id, $event)"
+            [targetMin]="spec.min ?? undefined"
+            [targetMax]="spec.max ?? undefined"
+            [previous]="previousCustomValue(spec.id)"
+            [error]="customValueError(row.value)"
+            [showError]="showErrors()"
+          />
+          @if (!row.suggested) {
+            <button
+              mat-icon-button
+              type="button"
+              class="measure-custom__remove"
+              [attr.aria-label]="'measurements.custom.remove' | transloco: { name: spec.name }"
+              (click)="removeCustom(spec.id)"
+            >
+              <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </section>
+}
+
+@if (addableCustom().length) {
+  <div class="field measure-custom-add">
+    <label class="field__label" for="measure-custom-add">{{
+      'measurements.custom.add' | transloco
+    }}</label>
+    <select
+      id="measure-custom-add"
+      class="field__input"
+      [ngModel]="null"
+      (ngModelChange)="addCustom($event)"
+    >
+      <option [ngValue]="null">{{ 'measurements.custom.choose' | transloco }}</option>
+      @for (spec of addableCustom(); track spec.id) {
+        <option [ngValue]="spec.id">{{ spec.name }}</option>
+      }
+    </select>
+  </div>
+}
+
 @if (addable().length) {
   <div class="measure-add">
     @for (option of addable(); track option.template) {

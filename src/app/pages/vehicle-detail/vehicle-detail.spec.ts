@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import {
+  CustomSpecificationResponse,
   Currency,
   CostSummaryEntry,
   MaintenanceLogResponse,
@@ -35,6 +37,7 @@ interface MeasurementContext {
   templates?: WorksheetTemplate[];
   specification?: VehicleSpecifications;
   latest?: LatestMeasurementsResponse;
+  customSpecifications?: CustomSpecificationResponse[];
 }
 
 const VEHICLE: VehicleResponse = {
@@ -101,6 +104,9 @@ describe('VehicleDetail', () => {
     httpMock
       .expectOne(`${BASE}/measurements/latest`)
       .flush(context.latest ?? { measurements: {}, sources: {} });
+    httpMock
+      .expectOne(`${BASE}/custom-specifications?includeArchived=true`)
+      .flush(context.customSpecifications ?? []);
   }
 
   async function openHistoryTab(): Promise<void> {
@@ -1158,6 +1164,7 @@ describe('VehicleDetail', () => {
       saveLogButton().click();
       const request = httpMock.expectOne((req) => req.method === 'POST');
       expect(JSON.parse(JSON.stringify(request.request.body.measurements))).toEqual({
+        customMeasurements: [],
         brakes: { padFront: 3.5 },
       });
       request.flush(log(1, '2026-10-30'));
@@ -1201,7 +1208,9 @@ describe('VehicleDetail', () => {
       saveLogButton().click();
 
       const request = httpMock.expectOne((req) => req.method === 'PUT');
-      expect(JSON.parse(JSON.stringify(request.request.body.measurements))).toEqual({});
+      expect(JSON.parse(JSON.stringify(request.request.body.measurements))).toEqual({
+        customMeasurements: [],
+      });
       request.flush(log(1, '2026-05-01'));
     });
 
@@ -1222,6 +1231,59 @@ describe('VehicleDetail', () => {
       expect(page().querySelector('app-measurement-view')!.textContent).toContain('Belag vorne');
     });
 
+    it('reloads after a cancelled dialog only if own target values were changed', async () => {
+      await render([], [], [], BRAKES_ONLY);
+      const customChanged = signal(false);
+      vi.spyOn(TestBed.inject(MatDialog), 'open').mockImplementation(
+        () =>
+          ({
+            afterClosed: () => of(undefined),
+            componentInstance: { customChanged },
+          }) as never,
+      );
+
+      page().querySelector<HTMLButtonElement>('.status-section__specification')!.click();
+      await tick();
+      httpMock.expectNone(BASE);
+
+      customChanged.set(true);
+      page().querySelector<HTMLButtonElement>('.status-section__specification')!.click();
+      await tick();
+      httpMock.expectOne(BASE).flush(VEHICLE);
+      httpMock.expectOne(`${BASE}/maintenance-tasks`).flush([]);
+      httpMock.expectOne(`${BASE}/maintenance-logs`).flush([]);
+      httpMock.expectOne(`${BASE}/cost-summary`).flush([]);
+      flushMeasurementContext(BRAKES_ONLY);
+      await fixture.whenStable();
+    });
+
+    it('shows a log with only own measured values in the history', async () => {
+      await render([
+        {
+          ...log(1, '2026-05-01'),
+          measurements: {
+            customMeasurements: [
+              {
+                customSpecificationId: 21,
+                name: 'Elektrodenabstand',
+                unit: 'mm',
+                max: 0.7,
+                archived: false,
+                value: 0.8,
+                status: MeasurementStatus.OutOfRange,
+              },
+            ],
+          },
+        },
+      ]);
+      await openHistoryTab();
+
+      const toggle = page().querySelector<HTMLButtonElement>(
+        '.log-card__measurements .log-card__costs-toggle',
+      )!;
+      expect(toggle.textContent).toContain('1 außerhalb Soll');
+    });
+
     it('offers the target values only if the vehicle has templates', async () => {
       await render([]);
       expect(page().querySelector('.status-section__specification')).toBeNull();
@@ -1231,6 +1293,7 @@ describe('VehicleDetail', () => {
       await render([], [], [], BRAKES_ONLY);
       const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
         afterClosed: () => of({ brakePadMinFront: 2 }),
+        componentInstance: { customChanged: signal(false) },
       } as never);
 
       page().querySelector<HTMLButtonElement>('.status-section__specification')!.click();
@@ -1239,6 +1302,7 @@ describe('VehicleDetail', () => {
       expect(open.mock.calls[0][1]!.data).toEqual({
         vehicleId: 7,
         templates: [WorksheetTemplate.Brakes],
+        tasks: [],
       });
       httpMock.expectOne(BASE).flush(VEHICLE);
       httpMock.expectOne(`${BASE}/maintenance-tasks`).flush([]);

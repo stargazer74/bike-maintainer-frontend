@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, switchMap, timer } from 'rxjs';
 import {
+  CustomSpecificationResponse,
   LatestMeasurementsResponse,
   MaintenanceMeasurementsResponse,
   MeasurementSource,
@@ -25,6 +26,8 @@ import { stripNulls } from '../strip-nulls';
 import {
   BrakeDraft,
   ChainDraft,
+  customRows,
+  customValueError,
   dotError,
   emptyBrakes,
   emptyChain,
@@ -41,6 +44,7 @@ import {
   MeasurementKey,
   newValveDrafts,
   pressureError,
+  StandardTemplate,
   TireDraft,
   ValveDraft,
   valveKey,
@@ -51,7 +55,7 @@ import {
 const SHIM_DEBOUNCE_MS = 300;
 
 /** Templates in the order of the worksheet dialog. */
-const TEMPLATE_ORDER: readonly WorksheetTemplate[] = [
+const TEMPLATE_ORDER: readonly StandardTemplate[] = [
   WorksheetTemplate.ValveClearance,
   WorksheetTemplate.Brakes,
   WorksheetTemplate.Chain,
@@ -96,6 +100,10 @@ export class MeasurementEditor {
   readonly editingLogId = input<number | null>(null);
   /** Shows the problems of invalid values, e.g. after a save attempt. */
   readonly showErrors = input(false);
+  /** Own target values of the vehicle, archived ones included (they may have values in an edited log). */
+  readonly customSpecifications = input<readonly CustomSpecificationResponse[]>([]);
+  /** Ticked tasks of the log: their own target values are suggested. */
+  readonly taskIds = input<ReadonlySet<number>>(new Set());
 
   protected readonly cylinderOptions = [1, 2, 3, 4, 5, 6, 7, 8];
   protected readonly valveOptions = [2, 3, 4];
@@ -107,6 +115,7 @@ export class MeasurementEditor {
   protected readonly pressureError = pressureError;
   protected readonly linksError = linksError;
   protected readonly dotError = dotError;
+  protected readonly customValueError = customValueError;
   protected readonly intake = ValveKind.Intake;
   protected readonly noChangeNeeded = ShimHint.NoChangeNeeded;
   protected readonly noShimInRange = ShimHint.NoShimInRange;
@@ -120,6 +129,39 @@ export class MeasurementEditor {
       (template) => available.has(template) && drafts[MEASUREMENT_KEYS[template]] === null,
     ).map((template) => ({ template, key: MEASUREMENT_KEYS[template] }));
   });
+
+  /** Own target values shown for input: chosen ones and those of the ticked tasks. */
+  protected readonly customRows = computed(() =>
+    customRows(this.customSpecifications(), this.drafts().custom, this.taskIds()),
+  );
+
+  /** Active own target values not shown yet, to be added by hand. */
+  protected readonly addableCustom = computed(() => {
+    const shown = new Set(this.customRows().map((row) => row.specification.id));
+    return this.customSpecifications().filter(
+      (specification) => !specification.archived && !shown.has(specification.id),
+    );
+  });
+
+  /** Last measured value per own target value, without the log being edited. */
+  private readonly previousCustom = computed(() => {
+    const latest = this.latest();
+    const editing = this.editingLogId();
+    const fromOtherLogs = new Set(
+      (latest?.sources.customMeasurements ?? [])
+        .filter((source) => source.logId !== editing)
+        .map((source) => source.customSpecificationId),
+    );
+    return new Map(
+      (latest?.measurements.customMeasurements ?? [])
+        .filter((measurement) => fromOtherLogs.has(measurement.customSpecificationId))
+        .map((measurement) => [measurement.customSpecificationId, measurement.value]),
+    );
+  });
+
+  protected previousCustomValue(specificationId: number): number | undefined {
+    return this.previousCustom().get(specificationId);
+  }
 
   /** The last stored measurements, without the log being edited. */
   private readonly previous = computed(() => {
@@ -220,7 +262,7 @@ export class MeasurementEditor {
     return this.previousValves().get(valveKey(valve));
   }
 
-  protected add(template: WorksheetTemplate): void {
+  protected add(template: StandardTemplate): void {
     const spec = this.specification();
     this.drafts.update((drafts) => {
       switch (template) {
@@ -240,6 +282,40 @@ export class MeasurementEditor {
           return { ...drafts, tires: emptyTires() };
       }
     });
+  }
+
+  /** Sets the value of an own target value; a suggested one becomes part of the log with it. */
+  protected changeCustom(specificationId: number, value: number | null): void {
+    this.drafts.update((drafts) => {
+      const exists = drafts.custom.some((draft) => draft.specificationId === specificationId);
+      return {
+        ...drafts,
+        custom: exists
+          ? drafts.custom.map((draft) =>
+              draft.specificationId === specificationId ? { ...draft, value } : draft,
+            )
+          : [...drafts.custom, { specificationId, value }],
+      };
+    });
+  }
+
+  protected addCustom(specificationId: unknown): void {
+    const id = Number(specificationId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return;
+    }
+    this.drafts.update((drafts) =>
+      drafts.custom.some((draft) => draft.specificationId === id)
+        ? drafts
+        : { ...drafts, custom: [...drafts.custom, { specificationId: id, value: null }] },
+    );
+  }
+
+  protected removeCustom(specificationId: number): void {
+    this.drafts.update((drafts) => ({
+      ...drafts,
+      custom: drafts.custom.filter((draft) => draft.specificationId !== specificationId),
+    }));
   }
 
   protected remove(key: MeasurementKey): void {
