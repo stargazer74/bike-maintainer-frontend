@@ -77,7 +77,10 @@ export function customSpecificationErrors(
   if (max) {
     errors.max = max;
   }
-  if (!min && !max && draft.min !== null && draft.max !== null && draft.min > draft.max) {
+  if (draft.min === null && draft.max === null) {
+    // Like the API: at least one limit (only a minimum means "at least", only a maximum "at most").
+    errors.min = 'customSpecification.errors.limitRequired';
+  } else if (!min && !max && draft.min !== null && draft.max !== null && draft.min > draft.max) {
     errors.min = 'specification.errors.minAboveMax';
   }
   return errors;
@@ -104,5 +107,6 @@ export function targetText(
   if (hasMax) {
     return { key: 'customSpecification.targetMax', params: { value: format(max), unit } };
   }
+  // The backend never stores a target value without a limit; kept as a fallback for unexpected data only.
   return { key: 'customSpecification.noTarget', params: { unit } };
 }

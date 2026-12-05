@@ -37,8 +37,19 @@ Feature: Own target values of a vehicle (Epic backend#192)
     And I click "Eigenen Sollwert hinzufügen"
     And I fill in "Bezeichnung" with "Leerlaufdrehzahl"
     And I fill in "Einheit" with "U/min"
+    And I fill in "Mindestwert" with "1100"
     And I click "Sollwert speichern"
-    Then the dialog shows "ohne Grenzwert (U/min)"
+    Then the dialog shows "min. 1.100 U/min"
     When I click "Leerlaufdrehzahl löschen"
     And I click "Löschen"
     Then the dialog shows "Noch keine eigenen Sollwerte."
+
+  Scenario: A target value needs at least one limit
+    Given I open the app
+    And I open the vehicle "Tenere"
+    When I click "Sollwerte"
+    And I click "Eigenen Sollwert hinzufügen"
+    And I fill in "Bezeichnung" with "Leerlaufdrehzahl"
+    And I fill in "Einheit" with "U/min"
+    And I click "Sollwert speichern"
+    Then the dialog shows "Bitte einen Mindestwert, einen Höchstwert oder beide eingeben."
