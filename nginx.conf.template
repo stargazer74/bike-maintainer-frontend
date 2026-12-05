@@ -100,8 +100,14 @@ server {
     }
 
     # Angular router fallback — unknown paths resolve client-side.
+    # Everything served here has a fixed name (index.html, i18n/*.json, favicon.ico): no-cache makes the browser
+    # revalidate it on every load (ETag, usually 304). Without Cache-Control browsers cache such files heuristically,
+    # so after a release new JS could meet the old translations (raw keys instead of texts, #163). The hashed bundles
+    # are matched by the regex location below and stay cached for 30 days.
     location / {
         try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        include /etc/nginx/snippets/security-headers.conf;
     }
 
     location ~* \.(?:js|css|woff2?|svg|png|jpg|jpeg|ico)$ {
