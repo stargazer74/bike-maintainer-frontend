@@ -150,7 +150,7 @@
               <button
                 type="button"
                 class="btn btn--ghost status-section__specification"
-                (click)="openSpecificationDialog(result.vehicle.id)"
+                (click)="openSpecificationDialog(result.vehicle.id, result.tasks)"
               >
                 <mat-icon fontSet="material-symbols-outlined">tune</mat-icon>
                 {{ 'specification.open' | transloco }}
@@ -309,7 +309,8 @@
                     measurements.valveClearance ||
                     measurements.brakes ||
                     measurements.chain ||
-                    measurements.tires
+                    measurements.tires ||
+                    measurements.customMeasurements?.length
                   ) {
                     @let outside = outOfRangeCount(measurements);
                     <div class="log-card__costs log-card__measurements">
@@ -548,6 +549,8 @@
                   [latest]="context?.latest"
                   [editingLogId]="editingLogId()"
                   [showErrors]="logShowMeasurementErrors()"
+                  [customSpecifications]="context?.customSpecifications ?? []"
+                  [taskIds]="logTaskIds()"
                 />
               </div>
 

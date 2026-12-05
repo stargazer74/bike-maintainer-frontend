@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import {
+  CustomSpecificationResponse,
   LatestMeasurementsResponse,
   MeasurementStatus,
   ShimHint,
@@ -29,8 +30,36 @@ const SPEC: VehicleSpecifications = {
   brakePadMinFront: 2,
 };
 
+const CUSTOM: CustomSpecificationResponse[] = [
+  {
+    id: 21,
+    name: 'Elektrodenabstand',
+    unit: 'mm',
+    min: 0.6,
+    max: 0.7,
+    taskId: 5,
+    sortOrder: 0,
+    archived: false,
+  },
+  { id: 22, name: 'Frostschutz', unit: '°C', max: -25, sortOrder: 1, archived: false },
+  { id: 23, name: 'Leerlauf', unit: 'U/min', min: 1100, sortOrder: 2, archived: false },
+  { id: 24, name: 'Alter Wert', unit: 'mm', sortOrder: 3, archived: true },
+];
+
 const LATEST: LatestMeasurementsResponse = {
   measurements: {
+    customMeasurements: [
+      {
+        customSpecificationId: 21,
+        name: 'Elektrodenabstand',
+        unit: 'mm',
+        min: 0.6,
+        max: 0.7,
+        archived: false,
+        value: 0.65,
+        status: MeasurementStatus.Ok,
+      },
+    ],
     brakes: {
       padFront: 3.5,
       padFrontStatus: MeasurementStatus.Ok,
@@ -53,6 +82,9 @@ const LATEST: LatestMeasurementsResponse = {
     },
   },
   sources: {
+    customMeasurements: [
+      { customSpecificationId: 21, logId: 3, performedAt: '2026-05-01', mileageAtPerformed: 20000 },
+    ],
     brakes: { logId: 3, performedAt: '2026-05-01', mileageAtPerformed: 20000 },
     valveClearance: { logId: 3, performedAt: '2026-05-01', mileageAtPerformed: 20000 },
   },
@@ -68,6 +100,8 @@ const LATEST: LatestMeasurementsResponse = {
     [latest]="latest()"
     [editingLogId]="editingLogId()"
     [showErrors]="showErrors()"
+    [customSpecifications]="custom()"
+    [taskIds]="taskIds()"
   />`,
 })
 class Host {
@@ -81,6 +115,8 @@ class Host {
   readonly latest = signal<LatestMeasurementsResponse | undefined>(LATEST);
   readonly editingLogId = signal<number | null>(null);
   readonly showErrors = signal(false);
+  readonly custom = signal<CustomSpecificationResponse[]>(CUSTOM);
+  readonly taskIds = signal<ReadonlySet<number>>(new Set());
 }
 
 /** Longer than the debounce of the shim calculation. */
@@ -295,5 +331,92 @@ describe('MeasurementEditor', () => {
     await fixture.whenStable();
 
     expect(page().querySelector('.field__error')!.textContent).toContain('Vier Ziffern');
+  });
+
+  describe('own target values', () => {
+    function customLabels(): string[] {
+      return [...page().querySelectorAll('.measure-custom .field__label')].map((label) =>
+        label.textContent!.trim(),
+      );
+    }
+
+    function chooser(): HTMLSelectElement | null {
+      return page().querySelector<HTMLSelectElement>('#measure-custom-add');
+    }
+
+    it('suggests the target values of the ticked tasks with target and last value', async () => {
+      expect(customLabels()).toEqual([]);
+
+      host().taskIds.set(new Set([5]));
+      await fixture.whenStable();
+
+      expect(customLabels()).toEqual(['Elektrodenabstand (mm)']);
+      expect(page().querySelector('.measure-custom')!.textContent).toContain('Soll 0,6–0,7');
+      expect(page().querySelector('.measure-custom')!.textContent).toContain('zuletzt 0,65');
+      // A suggestion without a value is not part of the log, so it cannot be removed either.
+      expect(page().querySelector('.measure-custom__remove')).toBeNull();
+      expect(host().drafts().custom).toEqual([]);
+
+      await type(page().querySelector<HTMLInputElement>('#measure-custom-21')!, '0.68');
+
+      expect(host().drafts().custom).toEqual([{ specificationId: 21, value: 0.68 }]);
+    });
+
+    it('does not show the last value of the log being edited', async () => {
+      host().taskIds.set(new Set([5]));
+      host().editingLogId.set(3);
+      await fixture.whenStable();
+
+      expect(page().querySelector('.measure-custom')!.textContent).not.toContain('zuletzt');
+    });
+
+    it('adds other active target values by hand, negative values allowed, and removes them again', async () => {
+      const options = [...chooser()!.options].map((option) => option.textContent!.trim());
+      expect(options).toEqual([
+        'Sollwert wählen …',
+        'Elektrodenabstand',
+        'Frostschutz',
+        'Leerlauf',
+      ]);
+
+      chooser()!.value = chooser()!.options[2].value;
+      chooser()!.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+
+      expect(customLabels()).toEqual(['Frostschutz (°C)']);
+      const input = page().querySelector<HTMLInputElement>('#measure-custom-22')!;
+      expect(input.min).toBe('');
+      expect(page().querySelector('.measure-custom')!.textContent).toContain('max. -25');
+      await type(input, '-30');
+      expect(host().drafts().custom).toEqual([{ specificationId: 22, value: -30 }]);
+
+      page().querySelector<HTMLButtonElement>('.measure-custom__remove')!.click();
+      await fixture.whenStable();
+
+      expect(customLabels()).toEqual([]);
+      expect(host().drafts().custom).toEqual([]);
+    });
+
+    it('keeps the value of an archived target value in an edited log', async () => {
+      host().drafts.set({ ...NO_MEASUREMENTS, custom: [{ specificationId: 24, value: 1.5 }] });
+      await fixture.whenStable();
+
+      expect(customLabels()).toEqual(['Alter Wert (archiviert) (mm)']);
+      expect([...chooser()!.options].map((option) => option.textContent!.trim())).not.toContain(
+        'Alter Wert',
+      );
+    });
+
+    it('marks a value with too many decimals once errors are shown', async () => {
+      host().taskIds.set(new Set([5]));
+      await fixture.whenStable();
+      await type(page().querySelector<HTMLInputElement>('#measure-custom-21')!, '0.6512');
+      host().showErrors.set(true);
+      await fixture.whenStable();
+
+      expect(page().querySelector('.measure-custom .field__error')!.textContent).toContain(
+        'Höchstens drei Nachkommastellen',
+      );
+    });
   });
 });

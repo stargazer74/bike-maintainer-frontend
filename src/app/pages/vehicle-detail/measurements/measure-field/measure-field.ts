@@ -17,7 +17,11 @@ import { LocalNumberPipe } from '../../../../i18n/localized-pipes';
 export class MeasureField {
   readonly fieldId = input.required<string>();
   /** Translation key of the label. */
-  readonly label = input.required<string>();
+  readonly label = input('');
+  /** Label as entered by the user (an own target value); replaces `label`. */
+  readonly text = input<string | undefined>(undefined);
+  /** Allows negative values, e.g. an own target value in °C. */
+  readonly signed = input(false);
   readonly unit = input('mm');
   readonly step = input('0.001');
   readonly value = input<number | null>(null);

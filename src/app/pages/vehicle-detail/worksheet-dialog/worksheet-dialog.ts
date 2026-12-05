@@ -28,6 +28,7 @@ const TEMPLATE_KEYS: Record<WorksheetTemplate, string> = {
   [WorksheetTemplate.Brakes]: 'brakes',
   [WorksheetTemplate.Chain]: 'chain',
   [WorksheetTemplate.Tires]: 'tires',
+  [WorksheetTemplate.Custom]: 'custom',
 };
 
 /**

@@ -1,5 +1,12 @@
-import { MeasurementStatus, ValveKind, ValveMeasurementResponse } from '../../../api-client';
 import {
+  CustomSpecificationResponse,
+  MeasurementStatus,
+  ValveKind,
+  ValveMeasurementResponse,
+} from '../../../api-client';
+import {
+  customRows,
+  customValueError,
   dotError,
   emptyBrakes,
   emptyChain,
@@ -118,14 +125,36 @@ describe('request and response', () => {
     expect(request.valveClearance).toBeUndefined();
     expect(request.chain).toBeUndefined();
     expect(JSON.parse(JSON.stringify(request))).toEqual({
+      customMeasurements: [],
       brakes: { padFront: 3.5 },
       tires: { dotFront: '2324' },
     });
   });
 
-  it('sends an empty object when all templates were removed', () => {
-    expect(JSON.parse(JSON.stringify(toMeasurementsRequest(NO_MEASUREMENTS)))).toEqual({});
+  it('sends no template and an empty list of own values when all were removed', () => {
+    // The empty list deletes the own values of an edited log; leaving it out would keep them.
+    expect(JSON.parse(JSON.stringify(toMeasurementsRequest(NO_MEASUREMENTS)))).toEqual({
+      customMeasurements: [],
+    });
     expect(hasMeasurements(NO_MEASUREMENTS)).toBe(false);
+  });
+
+  it('sends only the own values that have a value', () => {
+    const drafts = {
+      ...NO_MEASUREMENTS,
+      custom: [
+        { specificationId: 21, value: -0.5 },
+        { specificationId: 22, value: null },
+      ],
+    };
+
+    expect(toMeasurementsRequest(drafts).customMeasurements).toEqual([
+      { customSpecificationId: 21, value: -0.5 },
+    ]);
+    expect(hasMeasurements(drafts)).toBe(true);
+    expect(
+      hasMeasurements({ ...NO_MEASUREMENTS, custom: [{ specificationId: 22, value: null }] }),
+    ).toBe(false);
   });
 
   it('sends the chain boxes as they are', () => {
@@ -149,6 +178,16 @@ describe('request and response', () => {
         slackStatus: MeasurementStatus.Ok,
         wearLengthStatus: MeasurementStatus.Unknown,
       },
+      customMeasurements: [
+        {
+          customSpecificationId: 21,
+          name: 'Elektrodenabstand',
+          unit: 'mm',
+          archived: true,
+          value: 0.7,
+          status: MeasurementStatus.Unknown,
+        },
+      ],
     };
 
     const drafts = fromResponse(response);
@@ -156,7 +195,9 @@ describe('request and response', () => {
     expect(drafts.brakes).toBeNull();
     expect(drafts.tires).toBeNull();
     expect(drafts.chain).toEqual({ ...emptyChain(), slack: 30, wearLinks: 20, cleaned: true });
+    expect(drafts.custom).toEqual([{ specificationId: 21, value: 0.7 }]);
     expect(JSON.parse(JSON.stringify(toMeasurementsRequest(drafts)))).toEqual({
+      customMeasurements: [{ customSpecificationId: 21, value: 0.7 }],
       valveClearance: {
         valves: [
           { cylinder: 1, valve: 'INTAKE', index: 1, measured: 0.12, shimOld: 2.5, shimNew: 2.45 },
@@ -190,6 +231,17 @@ describe('validation', () => {
     expect(linksError(20.5)).toBe('measurements.errors.links');
   });
 
+  it('accepts own values with up to three decimals, also negative ones', () => {
+    expect(customValueError(null)).toBeNull();
+    expect(customValueError(-25.125)).toBeNull();
+    expect(customValueError(99999.999)).toBeNull();
+    expect(customValueError(0.1255)).toBe('measurements.errors.decimals3');
+    expect(customValueError(-100000)).toBe('measurements.errors.range');
+    expect(
+      measurementsError({ ...NO_MEASUREMENTS, custom: [{ specificationId: 1, value: 1.0001 }] }),
+    ).toBe('measurements.errors.decimals3');
+  });
+
   it('accepts an empty DOT or four digits', () => {
     expect(dotError('')).toBeNull();
     expect(dotError('2324')).toBeNull();
@@ -221,5 +273,38 @@ describe('validation', () => {
     expect(
       measurementsError({ ...NO_MEASUREMENTS, tires: { ...emptyTires(), dotRear: 'x' } }),
     ).toBe('measurements.errors.dot');
+  });
+});
+
+describe('customRows', () => {
+  const spec = (id: number, taskId?: number, archived = false): CustomSpecificationResponse => ({
+    id,
+    name: `Wert ${id}`,
+    unit: 'mm',
+    taskId,
+    sortOrder: id,
+    archived,
+  });
+  const specs = [spec(1, 5), spec(2), spec(3, 6), spec(4, 5, true)];
+
+  it('shows the chosen ones and suggests the active ones of the ticked tasks, in the vehicle order', () => {
+    const rows = customRows(specs, [{ specificationId: 2, value: 3 }], new Set([5]));
+
+    expect(rows.map((row) => [row.specification.id, row.value, row.suggested])).toEqual([
+      [1, null, true],
+      [2, 3, false],
+    ]);
+  });
+
+  it('shows an archived one only with a value of the log', () => {
+    expect(customRows(specs, [], new Set([5, 6])).map((row) => row.specification.id)).toEqual([
+      1, 3,
+    ]);
+    expect(
+      customRows(specs, [{ specificationId: 4, value: 1 }], new Set()).map((row) => [
+        row.specification.id,
+        row.suggested,
+      ]),
+    ).toEqual([[4, false]]);
   });
 });
