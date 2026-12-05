@@ -61,7 +61,7 @@
                   type="button"
                   [disabled]="busy() || editing() !== null"
                   [attr.aria-label]="'customSpecification.delete' | transloco: { name: spec.name }"
-                  (click)="delete(spec)"
+                  (click)="deleteSpecification(spec)"
                 >
                   <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
                 </button>

@@ -174,7 +174,7 @@ export class CustomSpecificationList {
     }
   }
 
-  protected delete(specification: CustomSpecificationResponse): void {
+  protected deleteSpecification(specification: CustomSpecificationResponse): void {
     if (this.busy()) {
       return;
     }
