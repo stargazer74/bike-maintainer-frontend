@@ -147,3 +147,23 @@
 .measure-add__button {
   padding: 8px 14px;
 }
+
+.measure-custom {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: flex-start;
+  gap: 4px;
+
+  > app-measure-field {
+    flex: 1 1 auto;
+  }
+}
+
+.measure-custom__remove {
+  margin-top: 22px;
+  color: var(--bm-text-muted);
+}
+
+.measure-custom-add {
+  max-width: 320px;
+}

@@ -51,6 +51,35 @@ const MEASUREMENTS = {
     slackStatus: Unknown,
     wearLengthStatus: Unknown,
   },
+  customMeasurements: [
+    {
+      customSpecificationId: 21,
+      name: 'Elektrodenabstand',
+      unit: 'mm',
+      min: 0.6,
+      max: 0.7,
+      archived: false,
+      value: 0.8,
+      status: OutOfRange,
+    },
+    {
+      customSpecificationId: 22,
+      name: 'Frostschutz',
+      unit: '°C',
+      max: -25,
+      archived: true,
+      value: -30,
+      status: Ok,
+    },
+    {
+      customSpecificationId: 23,
+      name: 'Öl',
+      unit: 'l',
+      archived: false,
+      value: 3.5,
+      status: Unknown,
+    },
+  ],
 } as unknown as MaintenanceMeasurementsResponse;
 
 describe('MeasurementView', () => {
@@ -85,11 +114,14 @@ describe('MeasurementView', () => {
       'Bremsflüssigkeit dunkel',
       'Über Glieder 20',
       'Geschmiert',
+      'Elektrodenabstand 0,8 mm außerhalb Soll',
+      'Frostschutz (archiviert) -30 °C ok',
+      'Öl 3,5 l',
     ]);
   });
 
   it('counts the values outside the target', () => {
-    expect(outOfRangeCount(MEASUREMENTS)).toBe(2);
+    expect(outOfRangeCount(MEASUREMENTS)).toBe(3);
     expect(outOfRangeCount(undefined)).toBe(0);
   });
 });

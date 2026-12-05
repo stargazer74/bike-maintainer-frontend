@@ -40,8 +40,9 @@ export function outOfRangeCount(measurements: MaintenanceMeasurementsResponse | 
   if (!measurements) {
     return 0;
   }
-  const { valveClearance, brakes, chain, tires } = measurements;
+  const { valveClearance, brakes, chain, tires, customMeasurements } = measurements;
   const statuses = [
+    ...(customMeasurements ?? []).map((measurement) => measurement.status),
     ...(valveClearance?.valves ?? []).map((valve) => valve.measuredStatus),
     brakes?.padFrontStatus,
     brakes?.padRearStatus,
@@ -178,6 +179,9 @@ export class MeasurementView {
         ])
       : null;
   });
+
+  /** Measured values of own target values; name and limits are the current ones of the target value. */
+  protected readonly custom = computed(() => this.measurements().customMeasurements ?? []);
 
   protected isNumber(value: number | string): value is number {
     return typeof value === 'number';

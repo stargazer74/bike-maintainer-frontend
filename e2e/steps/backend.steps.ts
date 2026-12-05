@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
-import { AccessStatus, OperatingMode, VehicleType } from '../../src/app/api-client/model/models';
+import {
+  AccessStatus,
+  type MaintenanceLogRequest,
+  OperatingMode,
+  VehicleType,
+} from '../../src/app/api-client/model/models';
 import { Given, Then } from '../support/fixtures';
 
 /** Default password of seeded accounts; meets the backend rules (10–72 characters). */
@@ -150,5 +155,22 @@ Then(
     );
     expect(task, `task ${taskName}`).toBeDefined();
     expect(log?.performedTaskIds).toEqual([task!.id]);
+  },
+);
+
+Then(
+  'the maintenance log was sent with the measured value {float} for {string}',
+  async ({ backend }, value: number, name: string) => {
+    const specification = backend.customSpecifications.find((spec) => spec.name === name);
+    expect(specification, `target value ${name}`).toBeDefined();
+    await expect
+      .poll(
+        () =>
+          (
+            backend.lastRequest('POST', '/api/v1/vehicles/*/maintenance-logs')?.body as
+              MaintenanceLogRequest | undefined
+          )?.measurements?.customMeasurements,
+      )
+      .toEqual([{ customSpecificationId: specification!.id, value }]);
   },
 );

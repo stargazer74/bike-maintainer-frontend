@@ -90,3 +90,27 @@
     </div>
   }
 }
+
+@if (custom().length) {
+  <div class="measure-view__set">
+    <h4 class="measure-view__title">{{ 'measurements.templates.custom' | transloco }}</h4>
+    <ul class="measure-view__list">
+      @for (row of custom(); track row.customSpecificationId) {
+        <li class="measure-view__row">
+          <span class="measure-view__label">{{
+            row.archived
+              ? ('measurements.custom.archivedName' | transloco: { name: row.name })
+              : row.name
+          }}</span>
+          <span class="measure-view__value">
+            {{ row.value | localNumber: '1.0-3' }} {{ row.unit }}
+            <ng-container
+              [ngTemplateOutlet]="statusBadge"
+              [ngTemplateOutletContext]="{ $implicit: row.status }"
+            />
+          </span>
+        </li>
+      }
+    </ul>
+  </div>
+}

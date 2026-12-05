@@ -1,4 +1,5 @@
 import {
+  CustomSpecificationResponse,
   MaintenanceMeasurementsRequest,
   MaintenanceMeasurementsResponse,
   ValveKind,
@@ -49,18 +50,31 @@ export interface TireDraft {
   readonly conditionRear: string;
 }
 
-/** Measurements of a maintenance log while editing; `null` means the template is not part of the log. */
+/** Measured value of an own target value of the vehicle (Epic backend#192); `null` until one is entered. */
+export interface CustomDraft {
+  readonly specificationId: number;
+  readonly value: number | null;
+}
+
+/**
+ * Measurements of a maintenance log while editing; `null` means the template is not part of the log. `custom`
+ * lists the own target values chosen for the log; only those with a value are saved.
+ */
 export interface MeasurementDrafts {
   readonly valveClearance: readonly ValveDraft[] | null;
   readonly brakes: BrakeDraft | null;
   readonly chain: ChainDraft | null;
   readonly tires: TireDraft | null;
+  readonly custom: readonly CustomDraft[];
 }
 
-/** Key of a template in {@link MeasurementDrafts} and in the request/response objects. */
-export type MeasurementKey = keyof MeasurementDrafts;
+/** Templates with a fixed set of values; `CUSTOM` is the worksheet of the own target values. */
+export type StandardTemplate = Exclude<WorksheetTemplate, WorksheetTemplate.Custom>;
 
-export const MEASUREMENT_KEYS: Readonly<Record<WorksheetTemplate, MeasurementKey>> = {
+/** Key of a template in {@link MeasurementDrafts} and in the request/response objects. */
+export type MeasurementKey = Exclude<keyof MeasurementDrafts, 'custom'>;
+
+export const MEASUREMENT_KEYS: Readonly<Record<StandardTemplate, MeasurementKey>> = {
   [WorksheetTemplate.ValveClearance]: 'valveClearance',
   [WorksheetTemplate.Brakes]: 'brakes',
   [WorksheetTemplate.Chain]: 'chain',
@@ -72,6 +86,7 @@ export const NO_MEASUREMENTS: MeasurementDrafts = {
   brakes: null,
   chain: null,
   tires: null,
+  custom: [],
 };
 
 /** Default engine layout when neither the vehicle nor an earlier measurement knows it. */
@@ -201,8 +216,12 @@ export function fromResponse(
   if (!response) {
     return NO_MEASUREMENTS;
   }
-  const { valveClearance, brakes, chain, tires } = response;
+  const { valveClearance, brakes, chain, tires, customMeasurements } = response;
   return {
+    custom: (customMeasurements ?? []).map((measurement) => ({
+      specificationId: measurement.customSpecificationId,
+      value: measurement.value,
+    })),
     valveClearance: valveClearance
       ? valveClearance.valves.map((valve) => ({
           cylinder: valve.cylinder,
@@ -251,7 +270,11 @@ export function fromResponse(
 }
 
 export function hasMeasurements(drafts: MeasurementDrafts): boolean {
-  return Object.values(drafts).some((draft) => draft !== null);
+  const { custom, ...standard } = drafts;
+  return (
+    Object.values(standard).some((draft) => draft !== null) ||
+    custom.some((draft) => draft.value !== null)
+  );
 }
 
 function num(value: number | null): number | undefined {
@@ -267,8 +290,12 @@ function text(value: string): string | undefined {
  * are deleted; empty fields are left out.
  */
 export function toMeasurementsRequest(drafts: MeasurementDrafts): MaintenanceMeasurementsRequest {
-  const { valveClearance, brakes, chain, tires } = drafts;
+  const { valveClearance, brakes, chain, tires, custom } = drafts;
   return {
+    // Always a list, so values removed while editing are deleted (`undefined` would keep them).
+    customMeasurements: custom
+      .filter((draft) => draft.value !== null)
+      .map((draft) => ({ customSpecificationId: draft.specificationId, value: draft.value! })),
     valveClearance: valveClearance
       ? {
           valves: valveClearance.map((valve) => ({
@@ -360,6 +387,46 @@ export function dotError(value: string): string | null {
   return !trimmed || /^[0-9]{4}$/.test(trimmed) ? null : 'measurements.errors.dot';
 }
 
+/** Highest absolute value of an own target value or its measured value (the backend's limit). */
+export const MAX_CUSTOM = 99999.999;
+
+/** Translation key of the problem with a value of an own target value (3 decimals, may be negative), or `null`. */
+export function customValueError(value: number | null): string | null {
+  if (value === null) {
+    return null;
+  }
+  if (Math.abs(value) > MAX_CUSTOM) {
+    return 'measurements.errors.range';
+  }
+  return hasAtMostDecimals(value, 3) ? null : 'measurements.errors.decimals3';
+}
+
+/**
+ * The own target values to show in the measurement entry: those already chosen for the log, plus the active ones
+ * of the ticked tasks (suggested, `suggested: true`), in the vehicle's order. Archived ones appear only if the log
+ * already has a value for them.
+ */
+export function customRows(
+  specifications: readonly CustomSpecificationResponse[],
+  drafts: readonly CustomDraft[],
+  taskIds: ReadonlySet<number>,
+): { specification: CustomSpecificationResponse; value: number | null; suggested: boolean }[] {
+  const values = new Map(drafts.map((draft) => [draft.specificationId, draft.value]));
+  return specifications
+    .map((specification) => ({
+      specification,
+      value: values.get(specification.id) ?? null,
+      chosen: values.has(specification.id),
+      suggested:
+        !specification.archived &&
+        specification.taskId !== undefined &&
+        specification.taskId !== null &&
+        taskIds.has(specification.taskId),
+    }))
+    .filter((row) => row.chosen || row.suggested)
+    .map(({ specification, value, suggested }) => ({ specification, value, suggested }));
+}
+
 /** Highest values the backend accepts. */
 export const MAX_CLEARANCE = 9.999;
 export const MAX_SHIM = 99.999;
@@ -376,7 +443,8 @@ export function measurementsError(drafts: MeasurementDrafts): string | null {
       lengthError(valve.shimNew, MAX_SHIM),
     );
   }
-  const { brakes, chain, tires } = drafts;
+  const { brakes, chain, tires, custom } = drafts;
+  errors.push(...custom.map((draft) => customValueError(draft.value)));
   if (brakes) {
     errors.push(
       ...[brakes.padFront, brakes.padRear, brakes.discFront, brakes.discRear].map((value) =>

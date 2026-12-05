@@ -1,0 +1,127 @@
+:host {
+  display: block;
+}
+
+.custom-spec {
+  margin: 0 0 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--bm-border-strong);
+  border-radius: 8px;
+}
+
+.custom-spec__title {
+  margin: 0 0 4px;
+  color: var(--bm-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.custom-spec__intro,
+.custom-spec__empty,
+.custom-spec__hint {
+  margin: 0 0 8px;
+  color: var(--bm-text-muted);
+  font-size: 0.8125rem;
+}
+
+.custom-spec__notice {
+  margin: 8px 0 0;
+  color: var(--bm-text);
+  font-size: 0.8125rem;
+}
+
+.custom-spec__loading {
+  margin: 8px auto;
+}
+
+.custom-spec__list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-spec__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 4px 6px 10px;
+  border-radius: 8px;
+  background: var(--bm-surface-alt);
+  border: 1px solid var(--bm-border);
+
+  &--new {
+    margin-bottom: 8px;
+  }
+
+  &--archived {
+    opacity: 0.85;
+  }
+}
+
+.custom-spec__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.custom-spec__name {
+  color: var(--bm-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.custom-spec__target,
+.custom-spec__task {
+  color: var(--bm-text-muted);
+  font-size: 0.8125rem;
+}
+
+.custom-spec__actions {
+  display: flex;
+  color: var(--bm-text-muted);
+}
+
+.custom-spec__form {
+  flex: 1 1 100%;
+  padding: 4px 6px 4px 0;
+}
+
+.custom-spec__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+
+  > .field {
+    flex: 1 1 140px;
+  }
+
+  > .custom-spec__field--wide {
+    flex: 3 1 220px;
+  }
+}
+
+.custom-spec__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.custom-spec__archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bm-text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}

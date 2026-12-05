@@ -1,0 +1,259 @@
+<section class="custom-spec" aria-labelledby="custom-spec-title">
+  <h3 id="custom-spec-title" class="custom-spec__title">
+    {{ 'customSpecification.title' | transloco }}
+  </h3>
+  <p class="custom-spec__intro">{{ 'customSpecification.intro' | transloco }}</p>
+
+  @if (list.error() && !list.hasValue()) {
+    <p class="field__error" role="alert">{{ 'customSpecification.errors.load' | transloco }}</p>
+  } @else if (!list.hasValue()) {
+    <mat-spinner diameter="24" class="custom-spec__loading" />
+  } @else {
+    @if (active().length) {
+      <ul class="custom-spec__list">
+        @for (spec of active(); track spec.id; let first = $first, last = $last) {
+          <li class="custom-spec__item">
+            @if (editing() === spec.id) {
+              <ng-container *ngTemplateOutlet="form" />
+            } @else {
+              <div class="custom-spec__text">
+                <span class="custom-spec__name">{{ spec.name }}</span>
+                @let target = this.target(spec);
+                <span class="custom-spec__target">{{ target.key | transloco: target.params }}</span>
+                @if (taskName(spec.taskId); as task) {
+                  <span class="custom-spec__task">{{
+                    'customSpecification.forTask' | transloco: { task }
+                  }}</span>
+                }
+              </div>
+              <div class="custom-spec__actions">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [disabled]="first || busy() || editing() !== null"
+                  [attr.aria-label]="'customSpecification.moveUp' | transloco: { name: spec.name }"
+                  (click)="move(spec, -1)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">arrow_upward</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [disabled]="last || busy() || editing() !== null"
+                  [attr.aria-label]="
+                    'customSpecification.moveDown' | transloco: { name: spec.name }
+                  "
+                  (click)="move(spec, 1)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">arrow_downward</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [disabled]="busy() || editing() !== null"
+                  [attr.aria-label]="'customSpecification.edit' | transloco: { name: spec.name }"
+                  (click)="startEdit(spec)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
+                </button>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [disabled]="busy() || editing() !== null"
+                  [attr.aria-label]="'customSpecification.delete' | transloco: { name: spec.name }"
+                  (click)="delete(spec)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
+                </button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (editing() !== 'new') {
+      <p class="custom-spec__empty">{{ 'customSpecification.empty' | transloco }}</p>
+    }
+
+    @if (editing() === 'new') {
+      <div class="custom-spec__item custom-spec__item--new">
+        <ng-container *ngTemplateOutlet="form" />
+      </div>
+    } @else if (editing() === null) {
+      <button
+        type="button"
+        class="btn btn--ghost custom-spec__add"
+        [disabled]="busy() || atLimit()"
+        (click)="startNew()"
+      >
+        <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+        {{ 'customSpecification.add' | transloco }}
+      </button>
+      @if (atLimit()) {
+        <p class="custom-spec__hint">{{ 'customSpecification.errors.limit' | transloco }}</p>
+      }
+    }
+
+    @if (notice(); as notice) {
+      <p class="custom-spec__notice" role="status">
+        {{ notice.key | transloco: { name: notice.name } }}
+      </p>
+    }
+    @if (errorKey(); as key) {
+      <p class="field__error" role="alert">{{ key | transloco }}</p>
+    }
+
+    @if (archived().length) {
+      <button
+        type="button"
+        class="custom-spec__archive-toggle"
+        aria-controls="custom-spec-archived"
+        [attr.aria-expanded]="showArchived()"
+        (click)="toggleArchived()"
+      >
+        <mat-icon fontSet="material-symbols-outlined">{{
+          showArchived() ? 'expand_less' : 'expand_more'
+        }}</mat-icon>
+        {{ 'customSpecification.archived' | transloco: { count: archived().length } }}
+      </button>
+      @if (showArchived()) {
+        <div id="custom-spec-archived">
+          <p class="custom-spec__hint">{{ 'customSpecification.archivedHint' | transloco }}</p>
+          <ul class="custom-spec__list">
+            @for (spec of archived(); track spec.id) {
+              <li class="custom-spec__item custom-spec__item--archived">
+                <div class="custom-spec__text">
+                  <span class="custom-spec__name">{{ spec.name }}</span>
+                  @let target = this.target(spec);
+                  <span class="custom-spec__target">{{
+                    target.key | transloco: target.params
+                  }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn--ghost"
+                  [disabled]="busy() || atLimit()"
+                  [attr.aria-label]="'customSpecification.restore' | transloco: { name: spec.name }"
+                  (click)="restore(spec)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">restore</mat-icon>
+                  {{ 'customSpecification.restoreShort' | transloco }}
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    }
+  }
+</section>
+
+<ng-template #form>
+  @let draft = this.draft();
+  @let errors = this.errors();
+  <div class="custom-spec__form">
+    <div class="custom-spec__row">
+      <div class="field custom-spec__field--wide">
+        <label class="field__label" for="custom-spec-name">{{
+          'customSpecification.fields.name' | transloco
+        }}</label>
+        <input
+          id="custom-spec-name"
+          class="field__input"
+          type="text"
+          [maxlength]="maxNameLength"
+          [placeholder]="'customSpecification.fields.namePlaceholder' | transloco"
+          [class.field__input--invalid]="showErrors() && errors.name"
+          [ngModel]="draft.name"
+          (ngModelChange)="change({ name: $event })"
+        />
+        @if (showErrors() && errors.name; as key) {
+          <p class="field__error" role="alert">{{ key | transloco }}</p>
+        }
+      </div>
+      <div class="field">
+        <label class="field__label" for="custom-spec-unit">{{
+          'customSpecification.fields.unit' | transloco
+        }}</label>
+        <input
+          id="custom-spec-unit"
+          class="field__input"
+          type="text"
+          [maxlength]="maxUnitLength"
+          [placeholder]="'customSpecification.fields.unitPlaceholder' | transloco"
+          [class.field__input--invalid]="showErrors() && errors.unit"
+          [ngModel]="draft.unit"
+          (ngModelChange)="change({ unit: $event })"
+        />
+        @if (showErrors() && errors.unit; as key) {
+          <p class="field__error" role="alert">{{ key | transloco }}</p>
+        }
+      </div>
+    </div>
+    <div class="custom-spec__row">
+      <div class="field">
+        <label class="field__label" for="custom-spec-min">{{
+          'customSpecification.fields.min' | transloco
+        }}</label>
+        <input
+          id="custom-spec-min"
+          class="field__input"
+          type="number"
+          step="0.001"
+          [class.field__input--invalid]="showErrors() && errors.min"
+          [ngModel]="draft.min"
+          (ngModelChange)="change({ min: toNumber($event) })"
+        />
+        @if (showErrors() && errors.min; as key) {
+          <p class="field__error" role="alert">{{ key | transloco }}</p>
+        }
+      </div>
+      <div class="field">
+        <label class="field__label" for="custom-spec-max">{{
+          'customSpecification.fields.max' | transloco
+        }}</label>
+        <input
+          id="custom-spec-max"
+          class="field__input"
+          type="number"
+          step="0.001"
+          [class.field__input--invalid]="showErrors() && errors.max"
+          [ngModel]="draft.max"
+          (ngModelChange)="change({ max: toNumber($event) })"
+        />
+        @if (showErrors() && errors.max; as key) {
+          <p class="field__error" role="alert">{{ key | transloco }}</p>
+        }
+      </div>
+      <div class="field">
+        <label class="field__label" for="custom-spec-task">{{
+          'customSpecification.fields.task' | transloco
+        }}</label>
+        <select
+          id="custom-spec-task"
+          class="field__input"
+          [ngModel]="draft.taskId"
+          (ngModelChange)="change({ taskId: toNumber($event) })"
+        >
+          <option [ngValue]="null">{{ 'customSpecification.fields.noTask' | transloco }}</option>
+          @for (task of taskOptions(); track task.id) {
+            <option [ngValue]="task.id">{{ task.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <p class="custom-spec__hint">{{ 'customSpecification.fields.limitsHint' | transloco }}</p>
+    <div class="custom-spec__form-actions">
+      <button type="button" class="btn btn--ghost" [disabled]="busy()" (click)="cancelEdit()">
+        {{ 'common.cancel' | transloco }}
+      </button>
+      <button type="button" class="btn btn--primary" [disabled]="busy()" (click)="save()">
+        @if (busy()) {
+          <mat-spinner diameter="16" />
+        } @else {
+          <mat-icon fontSet="material-symbols-outlined">check</mat-icon>
+        }
+        {{ 'customSpecification.save' | transloco }}
+      </button>
+    </div>
+  </div>
+</ng-template>

@@ -7,6 +7,9 @@ import {
   type ApplyTemplateResponse,
   type AppConfigResponse,
   type Currency,
+  type CustomSpecificationOrderRequest,
+  type CustomSpecificationRequest,
+  type CustomSpecificationResponse,
   type Language,
   type MaintenanceLogRequest,
   type MaintenanceLogResponse,
@@ -22,7 +25,13 @@ import {
   type VehicleResponse,
   type VehicleTemplateResponse,
   type VehicleTemplateSummaryResponse,
+  WorksheetTemplate,
 } from '../../src/app/api-client/model/models';
+
+/** An own target value with the vehicle it belongs to (the response itself does not name it); changeable. */
+type StoredCustomSpecification = {
+  -readonly [K in keyof CustomSpecificationResponse]: CustomSpecificationResponse[K];
+} & { vehicleId: number };
 
 /** HMAC secret of the fake ALTCHA challenges; only ever used inside the test run. */
 const ALTCHA_SECRET = 'e2e-only';
@@ -61,6 +70,7 @@ export class FakeBackend {
   readonly tasks: MaintenanceTaskResponse[] = [];
   readonly logs: MaintenanceLogResponse[] = [];
   readonly templates: VehicleTemplateResponse[] = [];
+  readonly customSpecifications: StoredCustomSpecification[] = [];
   readonly requests: RecordedRequest[] = [];
   readonly unhandled: string[] = [];
   /** Registrations the backend accepted (only with a solved ALTCHA). */
@@ -319,7 +329,11 @@ export class FakeBackend {
     if (!match || !vehicle) {
       return notFound();
     }
-    const sub = `${method} ${match[2] ?? ''}`;
+    const rest = match[2] ?? '';
+    if (rest.startsWith('/custom-specifications')) {
+      return this.dispatchCustomSpecifications(vehicle.id, method, rest, body);
+    }
+    const sub = `${method} ${rest}`;
     const vehicleTasks = () => this.tasks.filter((t) => t.vehicleId === vehicle.id);
     const vehicleLogs = () => this.logs.filter((l) => l.vehicleId === vehicle.id);
 
@@ -354,7 +368,7 @@ export class FakeBackend {
       case 'GET /cost-summary':
         return json(200, []);
       case 'GET /worksheets':
-        return json(200, []);
+        return json(200, this.worksheetTemplates(vehicle));
       case 'GET /specifications':
         return json(200, {});
       case 'GET /measurements/latest':
@@ -362,6 +376,89 @@ export class FakeBackend {
       default:
         return undefined;
     }
+  }
+
+  /**
+   * Own target values (Epic backend#192): list, create, change, order, delete, restore. Simplified: deleting
+   * always removes (the fake keeps no measurements), names are not checked for duplicates.
+   */
+  private dispatchCustomSpecifications(
+    vehicleId: number,
+    method: string,
+    rest: string,
+    body: unknown,
+  ): Reply | undefined {
+    const ofVehicle = () =>
+      this.customSpecifications
+        .filter((spec) => spec.vehicleId === vehicleId)
+        .sort((a, b) => Number(a.archived) - Number(b.archived) || a.sortOrder - b.sortOrder);
+    const active = () => ofVehicle().filter((spec) => !spec.archived);
+    const respond = (spec: StoredCustomSpecification): CustomSpecificationResponse => {
+      const { vehicleId: _vehicleId, ...response } = spec;
+      return response;
+    };
+    if (rest === '/custom-specifications') {
+      if (method === 'GET') {
+        return json(200, ofVehicle().map(respond));
+      }
+      if (method === 'POST') {
+        const spec: StoredCustomSpecification = {
+          ...(body as CustomSpecificationRequest),
+          id: this.id(),
+          vehicleId,
+          sortOrder: active().length,
+          archived: false,
+        };
+        this.customSpecifications.push(spec);
+        return json(201, respond(spec));
+      }
+      return undefined;
+    }
+    if (rest === '/custom-specifications/order' && method === 'PUT') {
+      const { ids } = body as CustomSpecificationOrderRequest;
+      ids.forEach((id, index) => {
+        const spec = active().find((entry) => entry.id === id);
+        if (spec) {
+          spec.sortOrder = index;
+        }
+      });
+      return json(200, active().map(respond));
+    }
+    const match = /^\/custom-specifications\/(\d+)(\/restore)?$/.exec(rest);
+    const spec = match && ofVehicle().find((entry) => entry.id === Number(match[1]));
+    if (!match || !spec) {
+      return notFound();
+    }
+    if (match[2] && method === 'POST') {
+      Object.assign(spec, { archived: false, sortOrder: active().length });
+      return json(200, respond(spec));
+    }
+    if (method === 'PUT') {
+      const request = body as CustomSpecificationRequest;
+      Object.assign(spec, { min: undefined, max: undefined, taskId: undefined }, request);
+      return json(200, respond(spec));
+    }
+    if (method === 'DELETE') {
+      removeWhere(this.customSpecifications, (entry) => entry.id === spec.id);
+      return json(204);
+    }
+    return undefined;
+  }
+
+  /** Like the backend: no valve clearance without engine, no chain on car or scooter, own values if any. */
+  private worksheetTemplates(vehicle: VehicleResponse): { template: WorksheetTemplate }[] {
+    const engine = vehicle.type !== VehicleType.Bicycle && vehicle.type !== VehicleType.EBike;
+    const chain = vehicle.type !== VehicleType.Car && vehicle.type !== VehicleType.Scooter;
+    const custom = this.customSpecifications.some(
+      (spec) => spec.vehicleId === vehicle.id && !spec.archived,
+    );
+    return [
+      ...(engine ? [WorksheetTemplate.ValveClearance] : []),
+      WorksheetTemplate.Brakes,
+      ...(chain ? [WorksheetTemplate.Chain] : []),
+      WorksheetTemplate.Tires,
+      ...(custom ? [WorksheetTemplate.Custom] : []),
+    ].map((template) => ({ template }));
   }
 
   private dispatchTemplates(method: string, p: string, query: URLSearchParams): Reply | undefined {

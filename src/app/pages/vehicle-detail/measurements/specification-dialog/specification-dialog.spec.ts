@@ -7,6 +7,7 @@ import '../../../../i18n/i18n.config';
 import { SpecificationDialog, SpecificationDialogData } from './specification-dialog';
 
 const URL = 'http://localhost/api/v1/vehicles/7/specifications';
+const CUSTOM_URL = 'http://localhost/api/v1/vehicles/7/custom-specifications';
 
 describe('SpecificationDialog', () => {
   let fixture: ComponentFixture<SpecificationDialog>;
@@ -20,7 +21,7 @@ describe('SpecificationDialog', () => {
         provideHttpClientTesting(),
         {
           provide: MAT_DIALOG_DATA,
-          useValue: { vehicleId: 7, templates } satisfies SpecificationDialogData,
+          useValue: { vehicleId: 7, templates, tasks: [] } satisfies SpecificationDialogData,
         },
         { provide: MatDialogRef, useValue: { close } },
       ],
@@ -31,6 +32,7 @@ describe('SpecificationDialog', () => {
     // Lets the request go out; `whenStable` would wait for its response.
     await new Promise((resolve) => setTimeout(resolve));
     httpMock.expectOne((req) => req.method === 'GET' && req.url === URL).flush(stored);
+    httpMock.expectOne((req) => req.method === 'GET' && req.url === CUSTOM_URL).flush([]);
     await fixture.whenStable();
   }
 
@@ -107,6 +109,13 @@ describe('SpecificationDialog', () => {
     httpMock.expectNone((req) => req.method === 'PUT');
     expect(page().textContent).toContain('Der Mindestwert ist größer als der Höchstwert.');
     expect(page().textContent).toContain('Bitte korrigiere die markierten Werte.');
+  });
+
+  it('shows the own target values below and notes a change for the caller', async () => {
+    await create([WorksheetTemplate.Tires]);
+
+    expect(page().querySelector('#custom-spec-title')?.textContent).toContain('Eigene Sollwerte');
+    expect(fixture.componentInstance.customChanged()).toBe(false);
   });
 
   it('keeps the dialog open when saving fails', async () => {

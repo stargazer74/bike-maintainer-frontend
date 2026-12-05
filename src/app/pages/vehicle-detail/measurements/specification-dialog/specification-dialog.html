@@ -122,6 +122,13 @@
   @if (errorKey(); as key) {
     <p class="field__error spec__error" role="alert">{{ key | transloco }}</p>
   }
+
+  <app-custom-specification-list
+    class="spec__custom"
+    [vehicleId]="vehicleId"
+    [tasks]="tasks"
+    (changed)="customChanged.set(true)"
+  />
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
