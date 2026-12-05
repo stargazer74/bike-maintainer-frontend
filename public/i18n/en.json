@@ -702,7 +702,7 @@
       "max": "Maximum",
       "task": "Suggest with task",
       "noTask": "No task",
-      "limitsHint": "Both limits are optional. Without a limit the measured value is only recorded, not checked."
+      "limitsHint": "At least one limit is needed: only a minimum means “at least”, only a maximum “at most”. Negative values are allowed."
     },
     "errors": {
       "nameRequired": "Please enter a name.",
@@ -710,6 +710,7 @@
       "nameTaken": "This vehicle already has a target value of that name.",
       "unitRequired": "Please enter a unit.",
       "unitLength": "At most 20 characters.",
+      "limitRequired": "Please enter a minimum, a maximum or both.",
       "limit": "A vehicle can have at most 50 own target values.",
       "save": "The change could not be saved, please try again.",
       "load": "The own target values could not be loaded, please try again later."

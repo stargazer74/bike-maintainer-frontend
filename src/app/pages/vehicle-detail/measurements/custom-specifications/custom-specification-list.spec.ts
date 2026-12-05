@@ -199,6 +199,7 @@ describe('CustomSpecificationList', () => {
     await click('Eigenen Sollwert hinzufügen');
     await type('custom-spec-name', 'Alter Wert');
     await type('custom-spec-unit', 'mm');
+    await type('custom-spec-max', '1');
     await click('Sollwert speichern');
 
     (await next('POST', URL)).flush(spec(3, 'Alter Wert'), { status: 200, statusText: 'OK' });
@@ -227,6 +228,7 @@ describe('CustomSpecificationList', () => {
     await click('Eigenen Sollwert hinzufügen');
     await type('custom-spec-name', 'Neu');
     await type('custom-spec-unit', 'mm');
+    await type('custom-spec-max', '1');
     await click('Sollwert speichern');
 
     (await next('POST', URL)).flush(

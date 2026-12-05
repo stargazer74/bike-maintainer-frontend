@@ -8,7 +8,7 @@ import {
 import '../../../../i18n/i18n.config';
 
 describe('custom specification form', () => {
-  const valid = { ...emptyCustomDraft(), name: 'Elektrodenabstand', unit: 'mm' };
+  const valid = { ...emptyCustomDraft(), name: 'Elektrodenabstand', unit: 'mm', max: 0.7 };
 
   it('needs a name and a unit, both within their length', () => {
     expect(customSpecificationErrors(valid, [])).toEqual({});
@@ -22,6 +22,14 @@ describe('custom specification form', () => {
       name: 'customSpecification.errors.nameLength',
       unit: 'customSpecification.errors.unitLength',
     });
+  });
+
+  it('needs at least one limit, either one is enough', () => {
+    expect(customSpecificationErrors({ ...valid, min: null, max: null }, []).min).toBe(
+      'customSpecification.errors.limitRequired',
+    );
+    expect(customSpecificationErrors({ ...valid, min: 0, max: null }, [])).toEqual({});
+    expect(customSpecificationErrors({ ...valid, min: null, max: -25 }, [])).toEqual({});
   });
 
   it('refuses the name of another active target value, case ignored', () => {
@@ -48,7 +56,7 @@ describe('custom specification form', () => {
       name: 'Leerlauf',
       unit: 'U/min',
       min: 1100,
-      max: undefined,
+      max: 0.7,
       taskId: undefined,
     });
   });

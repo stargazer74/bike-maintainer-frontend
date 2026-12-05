@@ -55,6 +55,12 @@ interface Reply {
 const json = (status: number, body?: unknown): Reply => ({ status, body });
 const notFound = (): Reply => json(404, { status: 404, error: 'Not Found' });
 
+/** Like the backend: an own target value needs a minimum, a maximum or both (400 otherwise). */
+const hasLimit = (request: CustomSpecificationRequest): boolean =>
+  request.min !== undefined || request.max !== undefined;
+const withoutLimit = (): Reply =>
+  json(400, { status: 400, code: 'VALIDATION_FAILED', message: 'min or max is required' });
+
 /**
  * In-memory stand-in for the backend, answering every `/api/` request of the browser (`page.route`). It keeps
  * just enough state for the scenarios: accounts or household profiles, the session, vehicles, tasks and logs.
@@ -402,6 +408,9 @@ export class FakeBackend {
         return json(200, ofVehicle().map(respond));
       }
       if (method === 'POST') {
+        if (!hasLimit(body as CustomSpecificationRequest)) {
+          return withoutLimit();
+        }
         const spec: StoredCustomSpecification = {
           ...(body as CustomSpecificationRequest),
           id: this.id(),
@@ -435,6 +444,9 @@ export class FakeBackend {
     }
     if (method === 'PUT') {
       const request = body as CustomSpecificationRequest;
+      if (!hasLimit(request)) {
+        return withoutLimit();
+      }
       Object.assign(spec, { min: undefined, max: undefined, taskId: undefined }, request);
       return json(200, respond(spec));
     }

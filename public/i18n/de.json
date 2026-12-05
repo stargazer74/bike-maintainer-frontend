@@ -702,7 +702,7 @@
       "max": "Höchstwert",
       "task": "Bei Aufgabe vorschlagen",
       "noTask": "Keine Aufgabe",
-      "limitsHint": "Beide Grenzen sind optional. Ohne Grenze wird der Messwert nur festgehalten, nicht geprüft."
+      "limitsHint": "Mindestens eine Grenze ist nötig: nur Mindestwert heißt „mindestens“, nur Höchstwert „höchstens“. Negative Werte sind erlaubt."
     },
     "errors": {
       "nameRequired": "Bitte eine Bezeichnung eingeben.",
@@ -710,6 +710,7 @@
       "nameTaken": "Diese Bezeichnung gibt es bei diesem Fahrzeug schon.",
       "unitRequired": "Bitte eine Einheit eingeben.",
       "unitLength": "Höchstens 20 Zeichen.",
+      "limitRequired": "Bitte einen Mindestwert, einen Höchstwert oder beide eingeben.",
       "limit": "Ein Fahrzeug kann höchstens 50 eigene Sollwerte haben.",
       "save": "Die Änderung konnte nicht gespeichert werden, bitte erneut versuchen.",
       "load": "Die eigenen Sollwerte konnten nicht geladen werden, bitte später erneut versuchen."
