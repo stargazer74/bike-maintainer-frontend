@@ -718,6 +718,7 @@
                     [ngModel]="taskFormIntervalKm()"
                     (ngModelChange)="taskFormIntervalKm.set($event)"
                     [placeholder]="'taskForm.intervalKmPlaceholder' | transloco"
+                    aria-describedby="task-interval-hint"
                   />
                 </div>
                 <div class="field">
@@ -732,50 +733,62 @@
                     [ngModel]="taskFormIntervalMonths()"
                     (ngModelChange)="taskFormIntervalMonths.set($event)"
                     [placeholder]="'taskForm.intervalMonthsPlaceholder' | transloco"
+                    aria-describedby="task-interval-hint"
                   />
                 </div>
               </div>
-
-              <div class="log-form__row">
-                <div class="field">
-                  <label class="field__label" for="task-first-due-km">{{
-                    'taskForm.firstDueKm' | transloco
-                  }}</label>
-                  <input
-                    id="task-first-due-km"
-                    class="field__input"
-                    type="number"
-                    min="0"
-                    [ngModel]="taskFormFirstDueKm()"
-                    (ngModelChange)="taskFormFirstDueKm.set($event)"
-                    [attr.aria-describedby]="
-                      taskFormFirstDueKmPassed()
-                        ? 'task-first-due-hint task-first-due-warning'
-                        : 'task-first-due-hint'
-                    "
-                  />
-                </div>
-                <div class="field">
-                  <label class="field__label" for="task-first-due-months">{{
-                    'taskForm.firstDueMonths' | transloco
-                  }}</label>
-                  <input
-                    id="task-first-due-months"
-                    class="field__input"
-                    type="number"
-                    min="0"
-                    [ngModel]="taskFormFirstDueMonths()"
-                    (ngModelChange)="taskFormFirstDueMonths.set($event)"
-                    aria-describedby="task-first-due-hint"
-                  />
-                </div>
-              </div>
-              <p id="task-first-due-hint" class="tasks-manage__hint">
-                {{ 'taskForm.firstDueHint' | transloco }}
+              <p id="task-interval-hint" class="tasks-manage__hint">
+                {{ 'taskForm.intervalHint' | transloco }}
               </p>
-              @if (taskFormFirstDueKmPassed()) {
-                <p id="task-first-due-warning" class="tasks-manage__warning" role="status">
-                  {{ 'taskForm.firstDueKmPassed' | transloco }}
+
+              @if (taskFormLastService(); as last) {
+                <!-- With a maintenance entry, first due has no effect: say where the interval counts from. -->
+                <p id="task-last-service-hint" class="tasks-manage__hint" role="note">
+                  @if (last.date && last.mileage !== undefined) {
+                    {{
+                      'taskForm.lastServiceDateKm'
+                        | transloco: { date: last.date | localDate, km: last.mileage | localNumber }
+                    }}
+                  } @else if (last.date) {
+                    {{ 'taskForm.lastServiceDate' | transloco: { date: last.date | localDate } }}
+                  } @else {
+                    {{ 'taskForm.lastServiceKm' | transloco: { km: last.mileage | localNumber } }}
+                  }
+                  {{ 'taskForm.lastServiceHint' | transloco }}
+                </p>
+              } @else {
+                <div class="log-form__row">
+                  <div class="field">
+                    <label class="field__label" for="task-first-due-km">{{
+                      'taskForm.firstDueKm' | transloco
+                    }}</label>
+                    <input
+                      id="task-first-due-km"
+                      class="field__input"
+                      type="number"
+                      min="0"
+                      [ngModel]="taskFormFirstDueKm()"
+                      (ngModelChange)="taskFormFirstDueKm.set($event)"
+                      aria-describedby="task-first-due-hint"
+                    />
+                  </div>
+                  <div class="field">
+                    <label class="field__label" for="task-first-due-months">{{
+                      'taskForm.firstDueMonths' | transloco
+                    }}</label>
+                    <input
+                      id="task-first-due-months"
+                      class="field__input"
+                      type="number"
+                      min="0"
+                      [ngModel]="taskFormFirstDueMonths()"
+                      (ngModelChange)="taskFormFirstDueMonths.set($event)"
+                      aria-describedby="task-first-due-hint"
+                    />
+                  </div>
+                </div>
+                <p id="task-first-due-hint" class="tasks-manage__hint">
+                  {{ 'taskForm.firstDueHint' | transloco }}
                 </p>
               }
 

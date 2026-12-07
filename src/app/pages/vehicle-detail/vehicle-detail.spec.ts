@@ -951,7 +951,7 @@ describe('VehicleDetail', () => {
       active: true,
       intervalKm: 1000,
       intervalMonths: 6,
-      firstDueKm: 500,
+      firstDueKm: 45000,
       status: MaintenanceTaskStatus.Ok,
     };
 
@@ -1012,7 +1012,7 @@ describe('VehicleDetail', () => {
           name: 'Kette reinigen',
           intervalKm: 1000,
           intervalMonths: 6,
-          firstDueKm: 500,
+          firstDueKm: 45000,
         }),
       );
       failed.flush(null, { status: 500, statusText: 'Server Error' });
@@ -1116,7 +1116,7 @@ describe('VehicleDetail', () => {
       );
     });
 
-    describe('first due below the current mileage (frontend#166)', () => {
+    describe('first due and the last maintenance (frontend#166, frontend#168)', () => {
       async function typeFirstDueKm(value: string): Promise<void> {
         const input = page().querySelector<HTMLInputElement>('#task-first-due-km')!;
         input.value = value;
@@ -1124,24 +1124,69 @@ describe('VehicleDetail', () => {
         await fixture.whenStable();
       }
 
-      function warning(): HTMLElement | null {
-        return page().querySelector<HTMLElement>('#task-first-due-warning');
+      function answerDialog(confirmed: boolean): ReturnType<typeof vi.spyOn> {
+        return vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
+          afterClosed: () => of(confirmed),
+        } as ReturnType<MatDialog['open']>);
       }
 
-      it('warns when a new task would be overdue at once, but still lets it be saved', async () => {
+      function dialogData(open: ReturnType<typeof vi.spyOn>): Record<string, unknown> {
+        return (open.mock.calls[0][1] as { data: Record<string, unknown> }).data;
+      }
+
+      function editFirstTask(): Promise<void> {
+        page().querySelector<HTMLButtonElement>('.tasks-manage__item-actions button')!.click();
+        return fixture.whenStable();
+      }
+
+      it('asks before saving a new task that would be overdue at once, and saves when confirmed', async () => {
         await render([], []);
+        const open = answerDialog(true);
         await openTab(3);
         await typeTaskName('Ölwechsel');
-
         await typeFirstDueKm('40000');
-        expect(warning()!.textContent).toContain('Diese Aufgabe wäre sofort überfällig');
-        expect(warning()!.textContent).toContain('Wartung erfassen');
-        expect(
-          page().querySelector('#task-first-due-km')!.getAttribute('aria-describedby'),
-        ).toContain('task-first-due-warning');
-        expect(taskSubmitButton().disabled).toBe(false);
 
         taskSubmitButton().click();
+        expect(dialogData(open)).toEqual(
+          expect.objectContaining({
+            message: 'taskForm.firstDueKmPassed',
+            confirm: 'taskForm.saveAnyway',
+            cancel: 'common.back',
+            confirmStyle: 'primary',
+          }),
+        );
+        const request = httpMock.expectOne(
+          (req) => req.method === 'POST' && req.url === `${BASE}/maintenance-tasks`,
+        );
+        expect(request.request.body).toEqual(expect.objectContaining({ firstDueKm: 40000 }));
+        request.flush({ ...CHAIN, id: 10 });
+        await tick();
+        flushReload();
+      });
+
+      it('keeps the form and saves nothing when going back', async () => {
+        await render([], []);
+        answerDialog(false);
+        await openTab(3);
+        await typeTaskName('Ölwechsel');
+        await typeFirstDueKm('40000');
+
+        taskSubmitButton().click();
+        await fixture.whenStable();
+
+        httpMock.expectNone((req) => req.url === `${BASE}/maintenance-tasks`);
+        expect(page().querySelector<HTMLInputElement>('#task-name')!.value).toBe('Ölwechsel');
+      });
+
+      it('does not ask when the first due mileage is still ahead or empty', async () => {
+        await render([], []);
+        const open = answerDialog(true);
+        await openTab(3);
+        await typeTaskName('Ölwechsel');
+        await typeFirstDueKm('50000');
+
+        taskSubmitButton().click();
+        expect(open).not.toHaveBeenCalled();
         httpMock
           .expectOne((req) => req.method === 'POST' && req.url === `${BASE}/maintenance-tasks`)
           .flush({ ...CHAIN, id: 10 });
@@ -1149,37 +1194,88 @@ describe('VehicleDetail', () => {
         flushReload();
       });
 
-      it('does not warn when the first due mileage is still ahead or empty', async () => {
+      it('asks when editing a task that was never performed', async () => {
+        await render([], [{ ...CHAIN, firstDueKm: 500 }]);
+        const open = answerDialog(false);
+        await openTab(3);
+        await editFirstTask();
+
+        taskSubmitButton().click();
+        expect(open).toHaveBeenCalledOnce();
+      });
+
+      it('hides first due for a task with a maintenance entry and says where its interval counts from', async () => {
+        await render(
+          [],
+          [{ ...CHAIN, firstDueKm: 500, lastServiceMileage: 42000, lastServiceDate: '2026-05-01' }],
+        );
+        const open = answerDialog(true);
+        await openTab(3);
+        await editFirstTask();
+
+        expect(page().querySelector('#task-first-due-km')).toBeNull();
+        expect(page().querySelector('#task-first-due-hint')).toBeNull();
+        const hint = page().querySelector<HTMLElement>('#task-last-service-hint')!;
+        expect(hint.textContent).toContain('Zuletzt erledigt am 01.05.2026 bei 42.000 km.');
+        expect(hint.textContent).toContain('Wartungsbuch');
+
+        // The stored first due value is kept as it is, without asking, although it is behind the vehicle.
+        taskSubmitButton().click();
+        expect(open).not.toHaveBeenCalled();
+        const request = httpMock.expectOne(
+          (req) => req.method === 'PUT' && req.url === `${BASE}/maintenance-tasks/9`,
+        );
+        expect(request.request.body).toEqual(expect.objectContaining({ firstDueKm: 500 }));
+        request.flush(CHAIN);
+        await tick();
+        flushReload();
+      });
+
+      it('names only the mileage of the last maintenance if its date is unknown', async () => {
+        await render([], [{ ...CHAIN, lastServiceMileage: 42000 }]);
+        await openTab(3);
+        await editFirstTask();
+        expect(page().querySelector('#task-last-service-hint')!.textContent).toContain(
+          'Zuletzt erledigt bei 42.000 km.',
+        );
+      });
+
+      it('names only the date of the last maintenance if its mileage is unknown', async () => {
+        await render([], [{ ...CHAIN, lastServiceDate: '2026-05-01' }]);
+        await openTab(3);
+        await editFirstTask();
+        expect(page().querySelector('#task-last-service-hint')!.textContent).toContain(
+          'Zuletzt erledigt am 01.05.2026.',
+        );
+      });
+
+      it('shows first due again for a new task after editing one with an entry', async () => {
+        await render([], [{ ...CHAIN, lastServiceMileage: 42000 }]);
+        await openTab(3);
+        await editFirstTask();
+        expect(page().querySelector('#task-first-due-km')).toBeNull();
+
+        const cancel = [
+          ...page().querySelectorAll<HTMLButtonElement>('.tasks-manage__form-actions button'),
+        ][0];
+        cancel.click();
+        await fixture.whenStable();
+
+        expect(page().querySelector('#task-first-due-km')).not.toBeNull();
+        expect(page().querySelector('#task-last-service-hint')).toBeNull();
+      });
+
+      it('explains the interval and the first due fields', async () => {
         await render([], []);
         await openTab(3);
 
-        expect(warning()).toBeNull();
-        await typeFirstDueKm('50000');
-        expect(warning()).toBeNull();
-      });
-
-      it('warns when editing a task that was never performed', async () => {
-        await render([], [CHAIN]);
-        await openTab(3);
-        page().querySelector<HTMLButtonElement>('.tasks-manage__item-actions button')!.click();
-        await fixture.whenStable();
-
-        expect(warning()).not.toBeNull();
-      });
-
-      it('does not warn for a task that already has a maintenance entry', async () => {
-        await render([], [{ ...CHAIN, lastServiceMileage: 42000, lastServiceDate: '2026-05-01' }]);
-        await openTab(3);
-        page().querySelector<HTMLButtonElement>('.tasks-manage__item-actions button')!.click();
-        await fixture.whenStable();
-
-        expect(warning()).toBeNull();
-      });
-
-      it('explains what the first due fields mean', async () => {
-        await render([], []);
-        await openTab(3);
-
+        const interval = page().querySelector<HTMLElement>('#task-interval-hint')!;
+        expect(interval.textContent).toContain(
+          'Gezählt wird ab der letzten Wartung im Wartungsbuch',
+        );
+        expect(page().querySelector('#task-interval-km')!.getAttribute('aria-describedby')).toBe(
+          'task-interval-hint',
+        );
         const hint = page().querySelector<HTMLElement>('#task-first-due-hint')!;
         expect(hint.textContent).toContain('nicht die letzte Wartung');
         expect(hint.textContent).toContain('Erstzulassung');

@@ -16,6 +16,10 @@ export interface ConfirmDialogData {
   readonly params?: Record<string, unknown>;
   /** Label of the confirm button, e.g. `common.delete`. */
   readonly confirm: string;
+  /** Label of the cancel button; default `common.cancel`. */
+  readonly cancel?: string;
+  /** `primary` for a confirmation that destroys nothing (e.g. saving anyway); default `danger`. */
+  readonly confirmStyle?: 'danger' | 'primary';
 }
 
 /**
