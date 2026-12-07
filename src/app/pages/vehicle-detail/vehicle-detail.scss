@@ -688,6 +688,23 @@
   color: #e2e8f0;
 }
 
+.tasks-manage__hint {
+  margin: -6px 0 14px;
+  color: var(--bm-text-muted);
+  font-size: 0.8125rem;
+}
+
+// Only a warning: the task can still be saved (frontend#166).
+.tasks-manage__warning {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--status-due-border);
+  border-radius: 8px;
+  background: var(--status-due-bg);
+  color: var(--status-due);
+  font-size: 0.8125rem;
+}
+
 .tasks-manage__toggles {
   display: flex;
   flex-wrap: wrap;

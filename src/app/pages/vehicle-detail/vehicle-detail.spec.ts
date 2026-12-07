@@ -1115,6 +1115,76 @@ describe('VehicleDetail', () => {
         'kann deshalb nicht gelöscht werden',
       );
     });
+
+    describe('first due below the current mileage (frontend#166)', () => {
+      async function typeFirstDueKm(value: string): Promise<void> {
+        const input = page().querySelector<HTMLInputElement>('#task-first-due-km')!;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        await fixture.whenStable();
+      }
+
+      function warning(): HTMLElement | null {
+        return page().querySelector<HTMLElement>('#task-first-due-warning');
+      }
+
+      it('warns when a new task would be overdue at once, but still lets it be saved', async () => {
+        await render([], []);
+        await openTab(3);
+        await typeTaskName('Ölwechsel');
+
+        await typeFirstDueKm('40000');
+        expect(warning()!.textContent).toContain('Diese Aufgabe wäre sofort überfällig');
+        expect(warning()!.textContent).toContain('Wartung erfassen');
+        expect(
+          page().querySelector('#task-first-due-km')!.getAttribute('aria-describedby'),
+        ).toContain('task-first-due-warning');
+        expect(taskSubmitButton().disabled).toBe(false);
+
+        taskSubmitButton().click();
+        httpMock
+          .expectOne((req) => req.method === 'POST' && req.url === `${BASE}/maintenance-tasks`)
+          .flush({ ...CHAIN, id: 10 });
+        await tick();
+        flushReload();
+      });
+
+      it('does not warn when the first due mileage is still ahead or empty', async () => {
+        await render([], []);
+        await openTab(3);
+
+        expect(warning()).toBeNull();
+        await typeFirstDueKm('50000');
+        expect(warning()).toBeNull();
+      });
+
+      it('warns when editing a task that was never performed', async () => {
+        await render([], [CHAIN]);
+        await openTab(3);
+        page().querySelector<HTMLButtonElement>('.tasks-manage__item-actions button')!.click();
+        await fixture.whenStable();
+
+        expect(warning()).not.toBeNull();
+      });
+
+      it('does not warn for a task that already has a maintenance entry', async () => {
+        await render([], [{ ...CHAIN, lastServiceMileage: 42000, lastServiceDate: '2026-05-01' }]);
+        await openTab(3);
+        page().querySelector<HTMLButtonElement>('.tasks-manage__item-actions button')!.click();
+        await fixture.whenStable();
+
+        expect(warning()).toBeNull();
+      });
+
+      it('explains what the first due fields mean', async () => {
+        await render([], []);
+        await openTab(3);
+
+        const hint = page().querySelector<HTMLElement>('#task-first-due-hint')!;
+        expect(hint.textContent).toContain('nicht die letzte Wartung');
+        expect(hint.textContent).toContain('Erstzulassung');
+      });
+    });
   });
   describe('measurements', () => {
     const BRAKES_ONLY: MeasurementContext = { templates: [WorksheetTemplate.Brakes] };
