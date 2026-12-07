@@ -49,11 +49,13 @@
 
   <mat-dialog-actions align="end">
     <button type="button" class="btn btn--ghost confirm-dialog__cancel" (click)="close(false)">
-      {{ 'common.cancel' | transloco }}
+      {{ data.cancel ?? 'common.cancel' | transloco }}
     </button>
     <button
       type="button"
-      class="btn btn--danger confirm-dialog__confirm"
+      class="btn confirm-dialog__confirm"
+      [class.btn--danger]="data.confirmStyle !== 'primary'"
+      [class.btn--primary]="data.confirmStyle === 'primary'"
       cdkFocusInitial
       (click)="close(true)"
     >

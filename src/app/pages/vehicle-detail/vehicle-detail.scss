@@ -695,15 +695,6 @@
 }
 
 // Only a warning: the task can still be saved (frontend#166).
-.tasks-manage__warning {
-  margin: 0 0 14px;
-  padding: 8px 12px;
-  border: 1px solid var(--status-due-border);
-  border-radius: 8px;
-  background: var(--status-due-bg);
-  color: var(--status-due);
-  font-size: 0.8125rem;
-}
 
 .tasks-manage__toggles {
   display: flex;

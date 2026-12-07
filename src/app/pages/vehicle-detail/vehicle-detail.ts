@@ -748,13 +748,18 @@ export class VehicleDetail {
   protected readonly taskFormOneTime = signal(false);
   protected readonly taskFormActive = signal(true);
   protected readonly editingTaskId = signal<number | null>(null);
-  /** Whether the task in the form has no maintenance entry yet, so its first due values are what counts. */
-  private readonly taskFormNeverPerformed = signal(true);
+  /**
+   * Last maintenance of the task in the form, `null` while it has none (or for a new task). With one, its interval
+   * counts from there and the first due fields have no effect, so they are hidden (frontend#168).
+   */
+  protected readonly taskFormLastService = signal<{ date?: string; mileage?: number } | null>(null);
+  private readonly taskFormNeverPerformed = computed(() => this.taskFormLastService() === null);
   /**
    * The entered first due mileage is already behind the vehicle, so the task would be overdue at once – most
-   * likely the last service was entered there instead of being recorded as maintenance (frontend#166).
+   * likely the last service was entered there instead of being recorded as maintenance (frontend#166). Saving
+   * asks first (frontend#168); a never-done task that really is overdue can still be saved.
    */
-  protected readonly taskFormFirstDueKmPassed = computed(() => {
+  private readonly taskFormFirstDueKmPassed = computed(() => {
     const firstDueKm = this.taskFormFirstDueKm();
     const currentMileage = this.data.value()?.vehicle.currentMileage;
     return (
@@ -778,8 +783,13 @@ export class VehicleDetail {
     this.taskFormIntervalMonths.set(task.intervalMonths ?? null);
     this.taskFormFirstDueKm.set(task.firstDueKm ?? null);
     this.taskFormFirstDueMonths.set(task.firstDueMonths ?? null);
-    this.taskFormNeverPerformed.set(
-      task.lastServiceMileage == null && task.lastServiceDate == null,
+    this.taskFormLastService.set(
+      task.lastServiceMileage == null && task.lastServiceDate == null
+        ? null
+        : {
+            date: task.lastServiceDate ?? undefined,
+            mileage: task.lastServiceMileage ?? undefined,
+          },
     );
     this.taskFormOneTime.set(task.oneTime ?? false);
     this.taskFormActive.set(task.active ?? true);
@@ -791,10 +801,27 @@ export class VehicleDetail {
   }
 
   protected submitTask(vehicle: VehicleResponse): void {
-    const name = this.taskFormName().trim();
-    if (this.savingTask() || vehicle.id === undefined || !name) {
+    if (this.savingTask() || vehicle.id === undefined || !this.taskFormName().trim()) {
       return;
     }
+    if (!this.taskFormFirstDueKmPassed()) {
+      this.saveTask(vehicle.id);
+      return;
+    }
+    const vehicleId = vehicle.id;
+    confirmAction(this.dialog, {
+      title: 'taskForm.firstDuePassedTitle',
+      message: 'taskForm.firstDueKmPassed',
+      confirm: 'taskForm.saveAnyway',
+      cancel: 'common.back',
+      confirmStyle: 'primary',
+    })
+      .pipe(filter(Boolean))
+      .subscribe(() => this.saveTask(vehicleId));
+  }
+
+  private saveTask(vehicleId: number): void {
+    const name = this.taskFormName().trim();
     const request: MaintenanceTaskRequest = {
       name,
       // Always sent: the backend takes every field, a missing description would be deleted (#101).
@@ -809,8 +836,8 @@ export class VehicleDetail {
     const taskId = this.editingTaskId();
     const request$ =
       taskId === null
-        ? this.tasksService.createMaintenanceTask(vehicle.id, request)
-        : this.tasksService.updateMaintenanceTask(vehicle.id, taskId, request);
+        ? this.tasksService.createMaintenanceTask(vehicleId, request)
+        : this.tasksService.updateMaintenanceTask(vehicleId, taskId, request);
 
     this.savingTask.set(true);
     this.taskSubmitError.set(null);
@@ -932,7 +959,7 @@ export class VehicleDetail {
     this.taskFormIntervalMonths.set(null);
     this.taskFormFirstDueKm.set(null);
     this.taskFormFirstDueMonths.set(null);
-    this.taskFormNeverPerformed.set(true);
+    this.taskFormLastService.set(null);
     this.taskFormOneTime.set(false);
     this.taskFormActive.set(true);
     this.taskSubmitError.set(null);

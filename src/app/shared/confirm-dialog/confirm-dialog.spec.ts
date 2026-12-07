@@ -23,11 +23,11 @@ describe('ConfirmDialog', () => {
     TestBed.configureTestingModule({ imports: [translocoTesting()] });
   });
 
-  async function openDialog() {
+  async function openDialog(data: ConfirmDialogData = DATA) {
     const ref = TestBed.inject(MatDialog).open<ConfirmDialog, ConfirmDialogData, boolean>(
       ConfirmDialog,
       {
-        data: DATA,
+        data,
       },
     );
     TestBed.inject(MatDialog).openDialogs[0].componentRef!.changeDetectorRef.detectChanges();
@@ -61,6 +61,29 @@ describe('ConfirmDialog', () => {
     element.querySelector<HTMLButtonElement>('.confirm-dialog__cancel')!.click();
 
     expect(await result).toBe(false);
+  });
+
+  it('is a danger confirmation with "Abbrechen" by default', async () => {
+    const { element } = await openDialog();
+
+    expect(element.querySelector('.confirm-dialog__confirm')!.classList).toContain('btn--danger');
+    expect(element.querySelector('.confirm-dialog__cancel')!.textContent!.trim()).toBe('Abbrechen');
+  });
+
+  it('can ask without danger and with its own cancel label (frontend#168)', async () => {
+    const { element } = await openDialog({
+      title: 'taskForm.firstDuePassedTitle',
+      message: 'taskForm.firstDueKmPassed',
+      confirm: 'taskForm.saveAnyway',
+      cancel: 'common.back',
+      confirmStyle: 'primary',
+    });
+
+    const confirm = element.querySelector('.confirm-dialog__confirm')!;
+    expect(confirm.classList).toContain('btn--primary');
+    expect(confirm.classList).not.toContain('btn--danger');
+    expect(confirm.textContent!.trim()).toBe('Trotzdem speichern');
+    expect(element.querySelector('.confirm-dialog__cancel')!.textContent!.trim()).toBe('Zurück');
   });
 
   describe('info variant (frontend#96)', () => {
