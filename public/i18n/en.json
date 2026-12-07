@@ -237,6 +237,8 @@
     "intervalMonthsPlaceholder": "e.g. 12",
     "firstDueKm": "First due at (km)",
     "firstDueMonths": "First due after (months)",
+    "firstDueHint": "Only for tasks that have never been done: when they are due for the first time – not the last service. The months count from the first registration. Record maintenance that is already done under “Record maintenance”.",
+    "firstDueKmPassed": "This task would be overdue right away. Has it already been done? Then record the maintenance under “Record maintenance”.",
     "oneTime": "One-time task",
     "active": "Active",
     "submitNew": "Add task",

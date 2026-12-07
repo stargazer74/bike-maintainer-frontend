@@ -748,6 +748,22 @@ export class VehicleDetail {
   protected readonly taskFormOneTime = signal(false);
   protected readonly taskFormActive = signal(true);
   protected readonly editingTaskId = signal<number | null>(null);
+  /** Whether the task in the form has no maintenance entry yet, so its first due values are what counts. */
+  private readonly taskFormNeverPerformed = signal(true);
+  /**
+   * The entered first due mileage is already behind the vehicle, so the task would be overdue at once – most
+   * likely the last service was entered there instead of being recorded as maintenance (frontend#166).
+   */
+  protected readonly taskFormFirstDueKmPassed = computed(() => {
+    const firstDueKm = this.taskFormFirstDueKm();
+    const currentMileage = this.data.value()?.vehicle.currentMileage;
+    return (
+      this.taskFormNeverPerformed() &&
+      firstDueKm !== null &&
+      currentMileage !== undefined &&
+      firstDueKm < currentMileage
+    );
+  });
   protected readonly savingTask = signal(false);
   /** Translation key of the error to show. */
   protected readonly taskSubmitError = signal<string | null>(null);
@@ -762,6 +778,9 @@ export class VehicleDetail {
     this.taskFormIntervalMonths.set(task.intervalMonths ?? null);
     this.taskFormFirstDueKm.set(task.firstDueKm ?? null);
     this.taskFormFirstDueMonths.set(task.firstDueMonths ?? null);
+    this.taskFormNeverPerformed.set(
+      task.lastServiceMileage == null && task.lastServiceDate == null,
+    );
     this.taskFormOneTime.set(task.oneTime ?? false);
     this.taskFormActive.set(task.active ?? true);
     this.taskSubmitError.set(null);
@@ -913,6 +932,7 @@ export class VehicleDetail {
     this.taskFormIntervalMonths.set(null);
     this.taskFormFirstDueKm.set(null);
     this.taskFormFirstDueMonths.set(null);
+    this.taskFormNeverPerformed.set(true);
     this.taskFormOneTime.set(false);
     this.taskFormActive.set(true);
     this.taskSubmitError.set(null);
