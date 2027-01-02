@@ -145,6 +145,7 @@ describe('ReportDialog', () => {
 
   it('sends the IDs of the shown entries when everything is selected', () => {
     create();
+    mockDownload();
 
     createButton().click();
     const request = httpMock.expectOne((req) => req.url === REPORT_URL);
@@ -154,6 +155,7 @@ describe('ReportDialog', () => {
 
   it('asks for the full report without IDs when there are more entries than the ID limit', () => {
     create(Array.from({ length: 501 }, (_, index) => entry(index + 1, '2026-01-01', index, [])));
+    mockDownload();
 
     createButton().click();
     const request = httpMock.expectOne((req) => req.url === REPORT_URL);
@@ -163,6 +165,7 @@ describe('ReportDialog', () => {
 
   it('sends only one request on a double click', () => {
     create();
+    mockDownload();
 
     createButton().click();
     (fixture.componentInstance as unknown as { create(): void }).create();
