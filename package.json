@@ -39,7 +39,7 @@
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
-    "@openapitools/openapi-generator-cli": "^2.44.0",
+    "@openapitools/openapi-generator-cli": "^2.44.1",
     "@playwright/test": "^1.65.1",
     "@vitest/coverage-v8": "^5.1.2",
     "angular-eslint": "22.8.0",
